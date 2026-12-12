@@ -1,11 +1,11 @@
-import {migrate,normalizeSettings,normalizeRecords,clone,today} from './pricing.mjs?v=7';
+import {migrate,normalizeSettings,normalizeRecords,clone,today} from './pricing.mjs?v=8';
 export const searchKey=value=>String(value||'').normalize('NFKC').trim().toLocaleLowerCase();
 export function normalizeClients(raw){
  if(!Array.isArray(raw))throw new Error('The client list is invalid.');
  const ids=new Set();
  return raw.map(profile=>{
   if(!profile||typeof profile.id!=='string'||!profile.id||ids.has(profile.id)||!profile.agreement)throw new Error('A client profile is invalid or duplicated.');
-  ids.add(profile.id);const agreement=migrate(profile.agreement);if(!agreement.client.trim())throw new Error('A client profile needs a name.');agreement.clientId=profile.id;
+  ids.add(profile.id);const agreement=migrate(profile.agreement);if(!agreement.client.trim())throw new Error('A client profile needs a name.');agreement.clientId=profile.id;agreement.pricingMode='manual';agreement.adjustmentCents=0;
   return {id:profile.id,agreement,updatedAt:typeof profile.updatedAt==='string'?profile.updatedAt:new Date().toISOString()};
  });
 }
@@ -22,7 +22,7 @@ export function clientMatches(clients,query){const term=searchKey(query);return 
 export function loadClient(profile){const d=clone(profile.agreement);d.clientId=profile.id;d.visitDate=today();d.serviceDate='';d.dueDate='';d.invoiceNumber='';d.documentId=null;return migrate(d);}
 export function saveClient(clients,draft,id){
  const agreement=migrate(draft);if(!agreement.client.trim())throw new Error('Enter a client name before saving a profile.');
- agreement.clientId=id;
+ agreement.clientId=id;agreement.pricingMode='manual';agreement.adjustmentCents=0;
  const profile={id,agreement,updatedAt:new Date().toISOString()};
  return [profile,...clients.filter(c=>c.id!==id)];
 }

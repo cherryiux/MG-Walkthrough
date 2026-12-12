@@ -3,6 +3,7 @@ export const EXTRA_PRESETS=[
  {id:'oven',name:'Inside oven',unit:'per oven',icon:'▣'},
  {id:'interiorWindows',name:'Interior windows',unit:'per window',icon:'▥'},
  {id:'exteriorWindows',name:'Exterior windows',unit:'per window',icon:'▦'},
+ {id:'windowSills',name:'Window sills / seals',unit:'per window',icon:'▱'},
  {id:'smallPet',name:'Small pet fee',unit:'per job',icon:'♧'},
  {id:'largePet',name:'Large pet fee',unit:'per job',icon:'♧'},
  {id:'cabinets',name:'Inside cabinets',unit:'per job',icon:'▧'},
@@ -10,6 +11,12 @@ export const EXTRA_PRESETS=[
  {id:'walls',name:'Walls',unit:'per job',icon:'▨'},
  {id:'declutter',name:'Decluttering',unit:'per job',icon:'◇'}
 ];
+export const WINDOW_SERVICES=[
+ {id:'interiorWindows',name:'Interior glass'},
+ {id:'exteriorWindows',name:'Exterior glass'},
+ {id:'windowSills',name:'Sills / seals / tracks'}
+];
+export const isWindowExtra=extra=>WINDOW_SERVICES.some(service=>service.id===extra.presetId);
 const shared={
  'All rooms':['Dust accessible surfaces','Remove reachable cobwebs','Vacuum and mop suitable floors','Empty small waste bins'],
  'Kitchen':['Clean counters and backsplash','Clean sink and faucet','Wipe appliance exteriors','Clean stovetop'],

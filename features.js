@@ -1,6 +1,6 @@
-import {EXTRA_PRESETS,starterChecklist,checklistText,parseChecklist,MARKET} from './catalog.mjs?v=7';
-import {clientMatches,loadClient,saveClient,searchKey} from './clients.mjs?v=7';
-import {TYPES,FREQUENCIES,calculate,money,cents} from './pricing.mjs?v=7';
+import {EXTRA_PRESETS,starterChecklist,checklistText,parseChecklist,MARKET} from './catalog.mjs?v=8';
+import {clientMatches,loadClient,saveClient,searchKey} from './clients.mjs?v=8';
+import {TYPES,FREQUENCIES,calculate,money,cents} from './pricing.mjs?v=8';
 
 export function initFeatures(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
@@ -50,7 +50,7 @@ export function initFeatures(ctx){
   else if(action==='saveClient'){
    try{const d=ctx.draft(),existing=ctx.office().clients.find(p=>searchKey(p.agreement.client)===searchKey(d.client)&&searchKey(p.agreement.address)===searchKey(d.address)),profileId=d.clientId||existing?.id||ctx.uid();
     if(!d.clientId&&existing&&!confirm('Update the saved agreement for '+d.client+' at this address?'))return;
-    const clients=saveClient(ctx.office().clients,d,profileId);if(ctx.saveOffice({...ctx.office(),clients})){d.clientId=profileId;ctx.persist();renderHints();ctx.message('Client agreement saved on this device.');$('clientDialog').close();}
+    const clients=saveClient(ctx.office().clients,d,profileId);if(ctx.saveOffice({...ctx.office(),clients})){d.clientId=profileId;d.pricingMode='manual';d.adjustmentCents=0;ctx.persist();ctx.refresh();renderHints();ctx.message('Client agreement saved on this device.');$('clientDialog').close();}
    }catch(error){alert(error.message);}
   }
   else if(action==='loadClient'){const profile=ctx.office().clients.find(p=>p.id===id);if(profile){ctx.replaceDraft(loadClient(profile));hideSuggestions();if($('clientsDialog').open)$('clientsDialog').close();ctx.message('Saved agreement loaded. Use Undo to return to the previous draft.');}}
