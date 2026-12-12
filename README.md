@@ -28,6 +28,8 @@ The service worker runs on HTTPS and on localhost / 127.0.0.1 for offline testin
 
 ## Estimates and invoices
 
+- The compact workspace keeps the client name, cleaning price, frequency, and extras on the main screen. Use Details beside the client name for contact details and dates; expand Notes & invoice details when needed.
+- On phones, the total, Estimate, and Invoice actions stay at the bottom. Tap Price details for the full breakdown and frequency comparison.
 - Enter your main cleaning quote after inspecting the home's condition. Room counts record scope; they do not calculate a house price.
 - One-time cleaning has no discount. Every 4 weeks takes 5% off the main cleaning, every 2 weeks takes 10%, and weekly takes 15%. Fridge, oven, windows, and all other extras stay at full price.
 - Average inside-fridge cleaning starts at the owner-confirmed $60. Light and heavy prices start blank. Set reusable prices in Settings or enter a custom amount for each job.
@@ -75,4 +77,4 @@ Git sends changed files together. There is no need to upload HTML, JavaScript, a
 
 For GitHub Pages, retain the existing live URL and publishing folder where possible. Pages can publish automatically when changes reach its configured publishing branch: https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
 
-When publishing app-file changes, include index.html, app.js, pricing.mjs, styles.css, sw.js, manifest.webmanifest, and icon.png together. The v5 service worker caches all of these for offline use.
+When publishing app-file changes, include index.html, app.js, pricing.mjs, styles.css, sw.js, manifest.webmanifest, and icon.png together. The v6 service worker caches all of these for offline use. Keep the version query strings in index.html, app.js, and sw.js aligned when releasing new code or styles so installed apps fetch the updated assets.
