@@ -1,0 +1,85 @@
+// Pure calculations and migration helpers shared by the app and Node's tests.
+export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
+export const TYPES = {standard:'Standard cleaning',deep:'Deep cleaning',move:'Move-in / move-out',construction:'Post-construction'};
+export const FREQUENCIES = {once:{label:'One time',percent:0},four:{label:'Every 4 weeks',percent:5},two:{label:'Every 2 weeks',percent:10},weekly:{label:'Every week',percent:15}};
+export const ROOMS = {bedrooms:'Bedrooms',bathrooms:'Bathrooms',halfBaths:'Half baths',kitchens:'Kitchens',living:'Living / dining'};
+export const CONDITIONS = {light:'Light',average:'Average',heavy:'Heavy'};
+export const clone = value => JSON.parse(JSON.stringify(value));
+export const money = cents => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
+export function cents(value) {
+  if (value === '' || value === null || value === undefined || (typeof value==='string'&&!value.trim())) return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 && n <= 1000000 ? Math.round((n + Number.EPSILON)*100) : null;
+}
+export function quantity(value) { const n=Number(value); return Number.isFinite(n)?Math.min(10000,Math.max(0,Math.floor(n))):0; }
+export function today() { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); }
+export function fresh() {
+  return {client:'',phone:'',address:'',visitDate:today(),serviceDate:'',dueDate:'',notes:'',privateNotes:'',counts:{windows:0},custom:[],rooms:Object.fromEntries(Object.keys(ROOMS).map(k=>[k,0])),cleanType:'standard',condition:'average',basePrice:'',frequency:'once',windowPrice:'',extras:[],invoiceNumber:'',paymentNotes:'',scopeText:'',documentId:null};
+}
+export function migrate(raw) {
+  const source=raw && typeof raw==='object' && !Array.isArray(raw)?raw:{};
+  const out={...fresh()};
+  for (const key of ['client','phone','address','visitDate','serviceDate','dueDate','notes','privateNotes','invoiceNumber','paymentNotes','scopeText']) if(typeof source[key]==='string') out[key]=source[key];
+  out.cleanType=Object.hasOwn(TYPES,source.cleanType)?source.cleanType:'standard';
+  out.frequency=Object.hasOwn(FREQUENCIES,source.frequency)?source.frequency:'once';
+  out.condition=Object.hasOwn(CONDITIONS,source.condition)?source.condition:'average';
+  out.basePrice=cents(source.basePrice)===null?'':String(source.basePrice);
+  out.windowPrice=cents(source.windowPrice)===null?'':String(source.windowPrice);
+  for(const key of Object.keys(ROOMS)) out.rooms[key]=quantity(source.rooms?.[key]);
+  out.counts.windows=quantity(source.counts?.windows);
+  const ids=new Set(['windows']);
+  for(const item of (Array.isArray(source.custom)?source.custom:[])) {
+    if(!item || typeof item.id!=='string' || typeof item.name!=='string' || !item.name.trim() || ids.has(item.id) || ['__proto__','constructor','prototype'].includes(item.id)) continue;
+    ids.add(item.id); out.custom.push({id:item.id,name:item.name,price:cents(item.price)===null?'':String(item.price)}); out.counts[item.id]=quantity(source.counts?.[item.id]);
+  }
+  const extraIds=new Set();
+  for(const item of (Array.isArray(source.extras)?source.extras:[])) {
+    if(!item || typeof item.id!=='string' || !item.id || extraIds.has(item.id) || typeof item.name!=='string' || !item.name.trim()) continue;
+    extraIds.add(item.id);out.extras.push({id:item.id,name:item.name,condition:Object.hasOwn(CONDITIONS,item.condition)?item.condition:'',quantity:quantity(item.quantity),price:cents(item.price)===null?'':String(item.price)});
+  }
+  if(typeof source.documentId==='string') out.documentId=source.documentId;
+  return out;
+}
+export function defaultSettings() {return {businessName:'MG Cleaners',contact:'',paymentNotes:'',basePrices:{standard:'',deep:'',move:'',construction:''},fridge:{light:'',average:'60',heavy:''},oven:'',window:'',checklists:{standard:'',deep:'',move:'',construction:''}};}
+export function normalizeSettings(raw) {
+  const defaults=defaultSettings(), s=raw&&typeof raw==='object'?raw:{};
+  for(const k of ['businessName','contact','paymentNotes']) if(typeof s[k]==='string') defaults[k]=s[k];
+  for(const k of Object.keys(TYPES)) { defaults.basePrices[k]=cents(s.basePrices?.[k])===null?'':String(s.basePrices[k]); if(typeof s.checklists?.[k]==='string') defaults.checklists[k]=s.checklists[k]; }
+  for(const k of Object.keys(CONDITIONS)) if(s.fridge && Object.hasOwn(s.fridge,k)) defaults.fridge[k]=cents(s.fridge[k])===null?'':String(s.fridge[k]);
+  for(const k of ['oven','window']) defaults[k]=cents(s[k])===null?'':String(s[k]);
+  return defaults;
+}
+export function calculate(draft) {
+  const lines=[], missing=[];
+  const add=(name,qty,price)=>{if(!qty)return; const unit=cents(price); if(unit===null) missing.push(name); lines.push({name,quantity:qty,unit:unit??0,amount:qty*(unit??0)});};
+  add(TYPES[draft.cleanType]||TYPES.standard,1,draft.basePrice);
+  const base=lines[0].amount;
+  for(const e of draft.extras||[]) {
+    if(quantity(e.quantity)<1) missing.push(e.name+' (quantity must be at least 1)');
+    add(e.name+(e.condition?` · ${CONDITIONS[e.condition]}`:''),quantity(e.quantity),e.price);
+  }
+  if(quantity(draft.counts?.windows)>0) add('Window cleaning',quantity(draft.counts.windows),draft.windowPrice);
+  for(const e of draft.custom||[]) add(e.name,quantity(draft.counts?.[e.id]),e.price);
+  const subtotal=lines.reduce((sum,line)=>sum+line.amount,0), extras=subtotal-base;
+  const frequency=FREQUENCIES[draft.frequency]||FREQUENCIES.once;
+  const discount=Math.round(base*frequency.percent/100);
+  return {lines,base,extras,subtotal,discount,total:subtotal-discount,percent:frequency.percent,missing};
+}
+export function makeDocument(draft,settings,kind,number,id) {
+  const d=migrate(draft), result=calculate(d);
+  if(!d.client.trim()) throw new Error('Enter a client name before creating a document.');
+  if(result.missing.length) throw new Error('Set a price for: '+result.missing.join(', ')+'. Enter 0 for an included service.');
+  if(!['estimate','invoice'].includes(kind)) throw new Error('Choose estimate or invoice.');
+  return {id,kind,number,createdAt:new Date().toISOString(),draft:clone(d),business:clone(normalizeSettings(settings)),calculation:clone(result)};
+}
+export function normalizeRecords(raw) {
+  if(!Array.isArray(raw)) throw new Error('The saved document list is invalid.');
+  const ids=new Set();
+  return raw.map(record=>{
+    if(!record || typeof record.id!=='string' || !record.id || ids.has(record.id) || typeof record.number!=='string' || !['estimate','invoice'].includes(record.kind)) throw new Error('A saved document is invalid or duplicated.');
+    ids.add(record.id);
+    const doc=makeDocument(record.draft,record.business,record.kind,record.number,record.id);
+    doc.createdAt=typeof record.createdAt==='string'?record.createdAt:doc.createdAt;
+    return doc;
+  });
+}

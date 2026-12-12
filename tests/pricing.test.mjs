@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fresh,migrate,calculate,cents,normalizeSettings,makeDocument,normalizeRecords} from '../pricing.mjs';
+
+test('frequency discounts apply only to cleaning, leaving fridge, windows and custom items at full price',()=>{
+  const d={...fresh(),basePrice:'200',counts:{windows:2,blinds:3},windowPrice:'10',custom:[{id:'blinds',name:'Blinds',price:'5'}],extras:[{id:'fridge',name:'Inside fridge',quantity:1,price:'60',condition:'average'}]};
+  for(const [frequency,total,discount] of [['once',29500,0],['four',28500,1000],['two',27500,2000],['weekly',26500,3000]]){
+    const r=calculate({...d,frequency});assert.equal(r.total,total);assert.equal(r.discount,discount);assert.equal(r.extras,9500);
+  }
+});
+test('decimal currency rounds to cents before discounts',()=>{
+  assert.equal(cents('19.99'),1999);assert.equal(cents('1.005'),101);
+  assert.equal(calculate({...fresh(),basePrice:'19.99',frequency:'four'}).total,1899);
+});
+test('blank and invalid prices cannot silently become free invoice items; explicit zero is allowed',()=>{
+  const d={...fresh(),client:'Test',basePrice:'100',extras:[{id:'f',name:'Fridge',quantity:1,price:''}]};
+  assert.throws(()=>makeDocument(d,{},'invoice','INV-1','one'),/Set a price/);
+  d.extras[0].price='0';assert.equal(makeDocument(d,{},'invoice','INV-1','one').calculation.total,10000);
+  assert.equal(cents('-1'),null);assert.equal(cents('not-a-price'),null);assert.equal(cents(Infinity),null);
+  d.extras[0].quantity=0;assert.throws(()=>makeDocument(d,{},'invoice','INV-1','one'),/quantity/);
+});
+test('legacy migration preserves client, notes, windows and custom counts without retired counters',()=>{
+  const d=migrate({client:'Megan',visitDate:'2026-11-07',notes:'Keep these',counts:{windows:8,screens:10,tracks:4,doors:2,c123:3},custom:[{id:'c123',name:'Blinds'}]});
+  assert.equal(d.client,'Megan');assert.equal(d.notes,'Keep these');assert.equal(d.counts.windows,8);assert.equal(d.counts.c123,3);assert.equal(d.custom[0].name,'Blinds');assert.equal(d.counts.screens,undefined);assert.equal(d.basePrice,'');
+});
+test('average fridge starts at the user-confirmed $60; lighter and heavier prices need a quote',()=>{
+  assert.deepEqual(normalizeSettings().fridge,{light:'',average:'60',heavy:''});
+  assert.equal(normalizeSettings({fridge:{light:'35',average:'65',heavy:'90'}}).fridge.light,'35');
+});
+test('document snapshots do not change when the current draft or rates change',()=>{
+  const d={...fresh(),client:'Megan',basePrice:'200',frequency:'two'},s=normalizeSettings();
+  const doc=makeDocument(d,s,'estimate','EST-1','one');d.basePrice='500';s.businessName='Changed';
+  assert.equal(doc.calculation.total,18000);assert.equal(doc.business.businessName,'MG Cleaners');
+  assert.equal(normalizeRecords([doc])[0].calculation.total,18000);
+  assert.throws(()=>normalizeRecords([doc,doc]),/duplicated/);
+});
+test('malformed old data cannot create negative counts, prototype keys or duplicate items',()=>{
+  const d=migrate({counts:{windows:-4},custom:[{id:'__proto__',name:'Bad'},{id:'c',name:'Blinds'},{id:'c',name:'Duplicate'}],rooms:{bedrooms:2.9}});
+  assert.equal(d.counts.windows,0);assert.equal(d.rooms.bedrooms,2);assert.equal(d.custom.length,1);assert.equal(d.custom[0].name,'Blinds');
+});
