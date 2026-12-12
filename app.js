@@ -1,4 +1,8 @@
-import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords} from './pricing.mjs?v=6';
+import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords} from './pricing.mjs?v=7';
+import {EXTRA_PRESETS} from './catalog.mjs?v=7';
+import {normalizeOffice} from './clients.mjs?v=7';
+import {initFeatures} from './features.js?v=7';
+let featureUI=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
 const $=id=>document.getElementById(id);
@@ -12,7 +16,7 @@ $('app').innerHTML=`
 <main class="workspace"><div class="page-title"><h1>Walkthrough</h1><button class="btn outline" data-action="new" type="button">+ New</button></div><div id="storageWarning" class="notice" role="alert" hidden></div><div id="updateNotice" class="notice" hidden>An update is ready. <button type="button" class="text-button" data-action="refreshApp">Refresh app</button></div><div class="layout"><div class="editor">
 ${section('01','Client',`<div class="client-row"><label for="client" class="sr-only">Client name</label><input id="client" data-field="client" autocomplete="off" placeholder="Client name"><button type="button" class="btn outline" data-action="clientDetails" aria-haspopup="dialog">Details <span aria-hidden="true">›</span></button></div>`,'','client-card')}
 ${section('02','Cleaning',`<div id="cleanTypes" class="choice-grid" role="group" aria-label="Type of cleaning"></div><div class="fields two pricing-fields"><div><label for="condition">Home condition</label><select id="condition" data-field="condition"><option value="light">Light upkeep</option><option value="average">Average</option><option value="heavy">Heavy / extra attention</option></select></div><div><label for="basePrice">Main cleaning ($)</label><div class="money-field"><span>$</span>${priceInput('id="basePrice" data-field="basePrice"','','Your quote')}</div></div></div><details class="scope"><summary>Rooms & included services</summary><p class="hint">Room counts describe the job. Set your cleaning price after inspecting the home.</p><div id="rooms" class="room-grid"></div><label for="scopeText">Included services</label><textarea id="scopeText" data-field="scopeText" placeholder="Add included services, one per line."></textarea></details><h3 class="label-heading">Frequency</h3><div id="frequencies" class="frequency-grid" role="group" aria-label="Cleaning frequency"></div><p class="hint discount-hint">Discounts on cleaning only. Extras stay full price.</p>`)}
-${section('03','Extras',`<div class="extra-shortcuts"><button class="extra-add" type="button" data-action="fridge"><span class="extra-icon" aria-hidden="true">▤</span><span>Inside fridge<small id="fridgeShortcut"></small></span><span aria-hidden="true">+</span></button><button class="extra-add" type="button" data-action="oven"><span class="extra-icon" aria-hidden="true">▣</span><span>Inside oven<small>Your price</small></span><span aria-hidden="true">+</span></button></div><div id="extras"></div><details class="scope" id="tallyDetails"><summary>Windows & counted items <span id="tallyCount"></span></summary><p class="hint">Tap to count. Enter a price per item, or 0 if included.</p><div id="standard"></div><div id="custom"></div><div class="add-row"><input id="newItem" placeholder="e.g. Blinds or patio doors" aria-label="New countable item"><button class="btn secondary" type="button" data-action="addItem">Add item</button></div></details><details class="scope custom-extra"><summary>Add another extra</summary><div class="add-row"><input id="extraName" placeholder="e.g. Inside cabinets" aria-label="Extra service name"><button class="btn secondary" type="button" data-action="addExtra">Add extra</button></div></details>`,'<span class="muted">Full price</span>')}
+${section('03','Extras',`<div id="extraPresets" class="extra-shortcuts" aria-label="Extra service presets"></div><div id="extras"></div><details class="scope" id="tallyDetails"><summary>Windows & counted items <span id="tallyCount"></span></summary><p class="hint">Tap to count. Enter a price per item, or 0 if included.</p><div id="standard"></div><div id="custom"></div><div class="add-row"><input id="newItem" placeholder="e.g. Blinds or patio doors" aria-label="New countable item"><button class="btn secondary" type="button" data-action="addItem">Add item</button></div></details><details class="scope custom-extra"><summary>Add another extra</summary><div class="add-row"><input id="extraName" placeholder="e.g. Inside cabinets" aria-label="Extra service name"><button class="btn secondary" type="button" data-action="addExtra">Add extra</button></div></details>`,'<button type="button" class="text-button preset-price-link" data-action="prices">Default prices</button>')}
 <details class="card compact-disclosure" id="notesDetails"><summary>Notes & invoice details <span id="notesBadge">Optional</span></summary><div class="disclosure-body"><label for="notes">Client requests & notes</label><textarea id="notes" data-field="notes" placeholder="Areas to skip, special requests…"></textarea><p class="hint">Included on the client’s document.</p><details class="scope"><summary>Private walkthrough notes</summary><label for="privateNotes" class="sr-only">Private walkthrough notes</label><textarea id="privateNotes" data-field="privateNotes" placeholder="For you only. Excluded from client documents."></textarea></details><details class="scope"><summary>Invoice details</summary><div class="fields two">${field('invoiceNumber','Invoice number <span>optional</span>','text','Generated when saved')}${field('dueDate','Payment due <span>optional</span>','date')}<div class="full"><label for="paymentNotes">Payment instructions</label><textarea id="paymentNotes" data-field="paymentNotes" placeholder="Accepted payment methods, payment terms…"></textarea></div></div></details></div></details>
 <div class="editor-footer"><button class="text-button" type="button" data-action="undo" id="undo">↶ Undo</button><p id="status" role="status" aria-live="polite"></p></div><p class="privacy-note">Saved on this device · Export a backup in Saved.</p></div>
 <aside class="quote-column" aria-label="Estimate summary"><section class="quote-card" id="quoteSummary"><p class="eyebrow">YOUR WALKTHROUGH, ADDED UP</p><div class="quote-heading"><h2>At a glance</h2><span id="frequencyBadge" class="quote-pill"></span></div><p class="quote-total" id="quoteTotal">—</p><p class="quote-caption">per cleaning visit</p><div class="quote-lines" id="quoteLines"></div><p class="quote-warning" id="priceWarning"></p><div id="frequencyComparison" class="comparison"></div><div class="quote-actions"><button class="btn cream" type="button" data-action="estimate">Create estimate <span aria-hidden="true">↗</span></button><button class="btn ghost" type="button" data-action="invoice">Create invoice</button><button class="text-button light" type="button" data-action="walkthrough">Save walkthrough notes</button></div></section><p class="summary-note">Clear pricing. A personal touch.<br>Made for MG Cleaners.</p></aside></div></main>
@@ -26,8 +30,8 @@ $('dialogs').innerHTML=`
 <dialog id="documentDialog" class="document-dialog"><div class="dialog-heading"><h2 id="documentTitle">Document</h2><button type="button" class="close" data-close aria-label="Close document">×</button></div><div class="document-tools"><button class="btn" type="button" data-action="print">Print / Save PDF</button><button class="btn secondary" type="button" data-action="share">Share text</button><button class="btn outline" type="button" data-action="downloadDocument">Download document</button><button class="text-button" type="button" data-action="convert" id="convertButton" hidden>Use for an invoice ↗</button><p class="hint">On iPhone, choose Print, then use the print preview’s Share option to save or send a PDF. Nothing is sent until you choose a recipient.</p><p id="documentStatus" role="status" aria-live="polite"></p></div><article id="documentPreview" class="document-paper"></article></dialog>`;
 
 let storageBlocked=false,initialProblem='',office, draft;
-try { const raw=localStorage.getItem(DATA_KEY); const parsed=raw?JSON.parse(raw):{}; office={settings:normalizeSettings(parsed.settings),records:normalizeRecords(parsed.records||[])}; }
-catch {storageBlocked=true;initialProblem='Saved business data could not be read. It has not been overwritten. Export a recovery backup before restoring data.';office={settings:normalizeSettings(),records:[]};}
+try { const raw=localStorage.getItem(DATA_KEY); const parsed=raw?JSON.parse(raw):{}; office=normalizeOffice(parsed); }
+catch {storageBlocked=true;initialProblem='Saved business data could not be read. It has not been overwritten. Export a recovery backup before restoring data.';office=normalizeOffice();}
 try {const saved=localStorage.getItem(STORAGE_KEY);draft=saved?migrate(JSON.parse(saved)):freshWithSettings();}
 catch {storageBlocked=true;initialProblem='Your saved draft could not be read. It has not been overwritten. Export a recovery backup from Saved before restoring data.';draft=fresh();}
 let history=[],currentDocument=null,focusSnapshot=null,editedInput=null;
@@ -49,8 +53,8 @@ function renderCounters(){
   $('tallyCount').textContent='('+Object.values(draft.counts).reduce((a,b)=>a+quantity(b),0)+')';
 }
 function renderExtras(){
-  $('fridgeShortcut').textContent=cents(office.settings.fridge.average)===null?'By condition':'Average '+money(cents(office.settings.fridge.average));
-  $('extras').innerHTML=draft.extras.map(e=>`<div class="extra-card"><div class="extra-card-head"><strong>${escape(e.name)}</strong><button type="button" class="remove" data-action="removeExtra" data-id="${escape(e.id)}" aria-label="Remove ${escape(e.name)}">Remove</button></div><div class="fields ${e.condition?'three':'two'}">${e.condition?`<div><label for="condition-${escape(e.id)}">Condition</label><select id="condition-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="condition">${Object.entries(CONDITIONS).map(([k,v])=>`<option value="${k}" ${e.condition===k?'selected':''}>${v}</option>`).join('')}</select></div>`:''}<div><label for="quantity-${escape(e.id)}">Qty</label><input id="quantity-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="quantity" type="number" min="1" max="10000" step="1" inputmode="numeric" value="${e.quantity}"></div><div><label for="price-${escape(e.id)}">Price each ($)</label>${priceInput(`id="price-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="price"`,e.price)}</div></div></div>`).join('');
+  $('extraPresets').innerHTML=EXTRA_PRESETS.map(p=>{const rate=p.id==='fridge'?office.settings.fridge.average:office.settings.extraPrices[p.id],amount=cents(rate);return `<button class="extra-add" type="button" data-action="${['fridge','oven'].includes(p.id)?p.id:'presetExtra'}" data-preset="${p.id}"><span class="extra-icon" aria-hidden="true">${p.icon}</span><span>${p.name}<small>${amount===null?'Set default':(p.id==='fridge'?'Average ':'')+money(amount)+(p.unit==='per window'?' / window':'')}</small></span><span aria-hidden="true">+</span></button>`;}).join('');
+  $('extras').innerHTML=draft.extras.map(e=>`<div class="extra-card"><div class="extra-card-head"><strong>${escape(e.name)}</strong><button type="button" class="remove" data-action="removeExtra" data-id="${escape(e.id)}" aria-label="Remove ${escape(e.name)}">Remove</button></div><div class="fields ${e.condition?'three':'two'}">${e.condition?`<div><label for="condition-${escape(e.id)}">Condition</label><select id="condition-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="condition">${Object.entries(CONDITIONS).map(([k,v])=>`<option value="${k}" ${e.condition===k?'selected':''}>${v}</option>`).join('')}</select></div>`:''}<div><label for="quantity-${escape(e.id)}">Qty</label><input id="quantity-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="quantity" type="number" min="1" max="10000" step="1" inputmode="numeric" value="${e.quantity}"></div><div><label for="price-${escape(e.id)}">${EXTRA_PRESETS.find(p=>p.id===e.presetId)?.unit==='per window'?'Per window ($)':'Price each ($)'}</label>${priceInput(`id="price-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="price"`,e.price)}</div></div></div>`).join('');
 }
 function renderSummary(){
   const r=calculate(draft),complete=r.missing.length===0;
@@ -66,13 +70,13 @@ function renderSummary(){
   const shortFrequency={once:'One time',four:'4 weeks',two:'2 weeks',weekly:'Weekly'};
   $('frequencies').innerHTML=Object.entries(FREQUENCIES).map(([key,f])=>`<button type="button" class="frequency" data-action="frequency" data-value="${key}" aria-label="${f.label}${f.percent?', '+f.percent+'% off cleaning':''}" aria-pressed="${key===draft.frequency}">${shortFrequency[key]}<strong>${f.percent?'−'+f.percent+'%':'No discount'}</strong></button>`).join('');
   $('notesBadge').textContent=draft.notes||draft.privateNotes?'Notes saved':'Optional';
-  $('undo').disabled=history.length===0;$('recordCount').textContent=office.records.length;
+  $('undo').disabled=history.length===0;$('recordCount').textContent=office.records.length;featureUI?.renderSummary();
 }
 function render(){
   for(const el of document.querySelectorAll('[data-field]'))el.value=draft[el.dataset.field]??'';
   const shortTypes={standard:'Standard',deep:'Deep',move:'Move in/out',construction:'Post-build'};
   $('cleanTypes').innerHTML=Object.entries(TYPES).map(([key,label])=>`<button type="button" class="choice" data-action="type" data-value="${key}" aria-label="${label}" aria-pressed="${key===draft.cleanType}">${shortTypes[key]}</button>`).join('');
-  renderCounters();renderExtras();renderSummary();
+  renderCounters();renderExtras();renderSummary();featureUI?.render();
 }
 
 function showSettings(){
@@ -80,14 +84,15 @@ function showSettings(){
   $('baseSettings').innerHTML=Object.entries(TYPES).map(([k,v])=>`<div><label for="default-${k}">${v} ($)</label>${priceInput(`id="default-${k}" name="base-${k}"`,s.basePrices[k],'Quote per job')}</div>`).join('');
   $('fridgeSettings').innerHTML=Object.entries(CONDITIONS).map(([k,v])=>`<div><label for="fridge-${k}">${v} ($)</label>${priceInput(`id="fridge-${k}" name="fridge-${k}"`,s.fridge[k],'Quote per job')}</div>`).join('');
   $('checklistSettings').innerHTML=Object.entries(TYPES).map(([k,v])=>`<div><label for="checklist-${k}">${v}</label><textarea name="checklist-${k}" id="checklist-${k}">${escape(s.checklists[k])}</textarea></div>`).join('');
-  $('settingsDialog').showModal();
+  featureUI?.settingsOpened();$('settingsDialog').showModal();
 }
 $('settingsForm').addEventListener('submit',event=>{
   event.preventDefault();const fd=new FormData(event.currentTarget),s=normalizeSettings();
   for(const k of ['businessName','contact','paymentNotes','oven','window'])s[k]=String(fd.get(k)||'').trim();
   for(const k of Object.keys(TYPES)){s.basePrices[k]=String(fd.get('base-'+k)||'');s.checklists[k]=String(fd.get('checklist-'+k)||'');}
   for(const k of Object.keys(CONDITIONS))s.fridge[k]=String(fd.get('fridge-'+k)||'');
-  const next={settings:normalizeSettings(s),records:office.records};if(!write(DATA_KEY,next)){alert('Settings could not be saved. Export a backup before closing.');return;}office=next;$('settingsDialog').close();renderExtras();message('Defaults saved. Current job prices are unchanged.');
+  s.extraPrices={...office.settings.extraPrices,...featureUI.settingsValues(fd),oven:s.oven};s.marketZip=office.settings.marketZip;
+  const next={...office,settings:normalizeSettings(s)};if(!write(DATA_KEY,next)){alert('Settings could not be saved. Export a backup before closing.');return;}office=next;$('settingsDialog').close();renderExtras();message('Defaults saved. Current job prices are unchanged.');
 });
 
 function showRecords(){renderRecords();$('recordsDialog').showModal();}
@@ -137,10 +142,10 @@ document.addEventListener('click',async event=>{
   else if(action==='priceDetails')$('priceDetailsDialog').showModal();
   else if(action==='refreshApp'){if(write(STORAGE_KEY,draft))location.reload();}
   else if(action==='records')showRecords();
-  else if(action==='type'){if(draft.cleanType===value)return;commitMutation(()=>{const old=draft.cleanType;if(draft.basePrice===office.settings.basePrices[old])draft.basePrice=office.settings.basePrices[value];if(draft.scopeText===office.settings.checklists[old])draft.scopeText=office.settings.checklists[value];draft.cleanType=value;});message('Cleaning type changed. Any custom price and scope were kept.');}
+  else if(action==='type'){if(draft.cleanType===value)return;commitMutation(()=>{const old=draft.cleanType;if(draft.basePrice===office.settings.basePrices[old])draft.basePrice=office.settings.basePrices[value];draft.scopeText=office.settings.checklists[value];draft.cleanType=value;});message('Cleaning type changed. Review the price and included services.');}
   else if(action==='frequency')commitMutation(()=>draft.frequency=value);
   else if(action==='count'){commitMutation(()=>{const group=btn.dataset.room==='true'?draft.rooms:draft.counts;group[id]=quantity(quantity(group[id])+Number(btn.dataset.delta));});message('Count updated. Tap Undo to correct.');}
-  else if(action==='fridge'||action==='oven'||action==='addExtra'){const name=action==='fridge'?'Inside fridge':action==='oven'?'Inside oven':$('extraName').value.trim();if(!name)return;commitMutation(()=>draft.extras.push({id:uid(),name,condition:action==='fridge'?'average':'',quantity:1,price:action==='fridge'?office.settings.fridge.average:action==='oven'?office.settings.oven:''}));$('extraName').value='';const last=$('extras').lastElementChild;last?.scrollIntoView({block:'nearest',behavior:'smooth'});}
+  else if(['fridge','oven','presetExtra','addExtra'].includes(action)){const preset=EXTRA_PRESETS.find(p=>p.id===(action==='presetExtra'?btn.dataset.preset:action)),name=preset?.name||$('extraName').value.trim();if(!name)return;commitMutation(()=>draft.extras.push({id:uid(),name,presetId:preset?.id||'',condition:preset?.id==='fridge'?'average':'',quantity:1,price:preset?.id==='fridge'?office.settings.fridge.average:preset?office.settings.extraPrices[preset.id]:''}));$('extraName').value='';$('extras').lastElementChild?.scrollIntoView({block:'nearest',behavior:'smooth'});}
   else if(action==='addItem'){const name=$('newItem').value.trim();if(!name)return;commitMutation(()=>{const item={id:'c'+uid(),name,price:''};draft.custom.push(item);draft.counts[item.id]=0;});$('newItem').value='';}
   else if(action==='removeExtra')commitMutation(()=>draft.extras=draft.extras.filter(x=>x.id!==id));
   else if(action==='removeItem'){if(confirm('Remove this counted item?'))commitMutation(()=>{draft.custom=draft.custom.filter(x=>x.id!==id);delete draft.counts[id];});}
@@ -163,12 +168,17 @@ $('backupFile').addEventListener('change',async event=>{
   try{
     if(file.size>10000000)throw new Error('This backup is too large (10 MB maximum).');
     const data=JSON.parse(await file.text());if(data.app!=='MG Tally'||data.version!==1||!data.draft||!data.office||!Array.isArray(data.office.records))throw new Error('Choose an MG Tally backup exported by this app.');
-    const nextDraft=migrate(data.draft),nextOffice={settings:normalizeSettings(data.office.settings),records:normalizeRecords(data.office.records)};
-    if(!confirm(`Replace this device’s draft, settings, and saved documents with this backup (${nextOffice.records.length} documents)? Export your current backup first if you need it.`))return;
+    const nextDraft=migrate(data.draft),nextOffice=normalizeOffice(data.office);
+    if(!confirm(`Replace this device’s draft, settings, and saved documents with this backup (${nextOffice.records.length} documents, ${nextOffice.clients.length} clients)? Export your current backup first if you need it.`))return;
     const oldDraft=localStorage.getItem(STORAGE_KEY),oldOffice=localStorage.getItem(DATA_KEY);
     try{localStorage.setItem(STORAGE_KEY,JSON.stringify(nextDraft));localStorage.setItem(DATA_KEY,JSON.stringify(nextOffice));}catch(error){try{if(oldDraft===null)localStorage.removeItem(STORAGE_KEY);else localStorage.setItem(STORAGE_KEY,oldDraft);if(oldOffice===null)localStorage.removeItem(DATA_KEY);else localStorage.setItem(DATA_KEY,oldOffice);}catch{}throw new Error('Restore could not be saved. Storage may be full. Keep both backup files and try again.');}
     draft=nextDraft;office=nextOffice;storageBlocked=false;initialProblem='';history=[];$('storageWarning').hidden=true;render();renderRecords();message('Backup restored on this device.');
   }catch(error){alert('Backup not restored: '+error.message);}finally{event.target.value='';}
+});
+featureUI=initFeatures({
+ office:()=>office,draft:()=>draft,escape,priceInput,uid,persist,message,showSettings,
+ mutate:fn=>commitMutation(fn),replaceDraft:value=>commitMutation(()=>draft=value),
+ saveOffice:next=>{if(!write(DATA_KEY,next))return false;office=next;renderSummary();return true;}
 });
 if(initialProblem)warn(initialProblem);
 render();message('Ready · saved on this device.');

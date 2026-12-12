@@ -9,6 +9,9 @@ MG Cleaners' walkthrough counter is a static web app with no build step or packa
 | index.html | App entry page |
 | app.js | Walkthrough UI, saved documents, sharing, and backup/restore |
 | pricing.mjs | Currency calculations, saved-data migration, and document snapshots |
+| clients.mjs | Client agreements, local search, and office-data migration |
+| catalog.mjs | Extra presets, starter checklists, and dated local price references |
+| features.js | Client book, included-service sheets, and local-price comparison UI |
 | styles.css | Responsive layout and printable estimate/invoice styling |
 | manifest.webmanifest | Installed app name, colors, and icon settings |
 | sw.js | Offline service worker and cached app files |
@@ -30,6 +33,11 @@ The service worker runs on HTTPS and on localhost / 127.0.0.1 for offline testin
 
 - The compact workspace keeps the client name, cleaning price, frequency, and extras on the main screen. Use Details beside the client name for contact details and dates; expand Notes & invoice details when needed.
 - On phones, the total, Estimate, and Invoice actions stay at the bottom. Tap Price details for the full breakdown and frequency comparison.
+- Type a client name to search local profiles, or open Clients to search by name, phone, or address. Details > Save client profile stores the current price, frequency, extras, scope, and notes. Loading a client restores agreed terms and clears visit-specific dates and invoice numbers. Changing a quote does not update the agreement until you save it again.
+- Existing saved estimates/invoices seed profiles once, grouped by client name and address. Same-name clients at different addresses remain separate. Profiles remain local and are included in backups.
+- Swipe the extra preset row to choose fridge, oven, interior/exterior windows, small/large pet fees, cabinets, baseboards, walls, or decluttering. Default prices opens saved price settings. Window prices are per window; appliance prices are per appliance, and remaining presets are per job. Every added item can be overridden for that job.
+- What's included opens grouped services for the selected cleaning type. Starter checklists are suggestions and do not enter a quote until applied. Edit them, save a type default, and use them on a quote explicitly. Switching cleaning types loads the new type's saved scope; Undo can restore the previous draft. Saved client agreements and issued documents retain their original scope.
+- Local prices includes dated provider examples for ZIP 93612 (Clovis/Fresno). Choose a service and comparable home-size band to see New Star Cleaning's published range, with an additional Scrubhub guide and source links. These are provider examples, not a statistical ZIP average or live pricing feed. Other ZIPs show that no verified local references are saved and offer a research link. Comparisons do not change quotes or send client information anywhere.
 - Enter your main cleaning quote after inspecting the home's condition. Room counts record scope; they do not calculate a house price.
 - One-time cleaning has no discount. Every 4 weeks takes 5% off the main cleaning, every 2 weeks takes 10%, and weekly takes 15%. Fridge, oven, windows, and all other extras stay at full price.
 - Average inside-fridge cleaning starts at the owner-confirmed $60. Light and heavy prices start blank. Set reusable prices in Settings or enter a custom amount for each job.
@@ -43,7 +51,7 @@ The service worker runs on HTTPS and on localhost / 127.0.0.1 for offline testin
 
 Client data, pricing settings, and saved documents stay in this browser's local storage. There is no cloud sync, account, analytics, or external app dependency. GitHub hosts the public app files; it does not receive the client records entered into the app. Local storage is not encrypted by the app. Use a device lock and do not share browser profiles containing client data.
 
-The draft keeps the original mg-cleaners-walkthrough-v1 storage key, preserving existing client details, notes, windows, and custom counts. Settings and saved documents use mg-cleaners-office-v1.
+The draft keeps the original mg-cleaners-walkthrough-v1 storage key, preserving existing client details, notes, windows, and custom counts. Settings, saved documents, and client profiles use mg-cleaners-office-v1.
 
 Use Saved > Export backup before clearing browser data or changing devices. Restore backup replaces the current device's draft, settings, and saved documents after confirmation. Backups are unencrypted JSON files; store them privately. Browser storage failures are shown visibly and document saving stops rather than reporting false success.
 
@@ -52,7 +60,7 @@ Use Saved > Export backup before clearing browser data or changing devices. Rest
 Run the calculation and migration checks with:
 
 ```powershell
-node --test tests/pricing.test.mjs
+node --test tests/*.test.mjs
 ```
 
 For UI changes, also verify condition overrides, all frequencies, undo, reload persistence, estimate-to-invoice conversion, backup/restore, offline reload, mobile layout, and printed document layout.
@@ -77,4 +85,4 @@ Git sends changed files together. There is no need to upload HTML, JavaScript, a
 
 For GitHub Pages, retain the existing live URL and publishing folder where possible. Pages can publish automatically when changes reach its configured publishing branch: https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
 
-When publishing app-file changes, include index.html, app.js, pricing.mjs, styles.css, sw.js, manifest.webmanifest, and icon.png together. The v6 service worker caches all of these for offline use. Keep the version query strings in index.html, app.js, and sw.js aligned when releasing new code or styles so installed apps fetch the updated assets.
+When publishing app-file changes, include index.html, app.js, features.js, pricing.mjs, clients.mjs, catalog.mjs, styles.css, sw.js, manifest.webmanifest, and icon.png together. The v7 service worker caches all of these for offline use. Keep the version query strings in index.html, app.js, and sw.js aligned when releasing new code or styles so installed apps fetch the updated assets.

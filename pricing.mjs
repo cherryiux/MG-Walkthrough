@@ -1,4 +1,5 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
+import {EXTRA_PRESETS} from './catalog.mjs?v=7';
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 export const TYPES = {standard:'Standard cleaning',deep:'Deep cleaning',move:'Move-in / move-out',construction:'Post-construction'};
 export const FREQUENCIES = {once:{label:'One time',percent:0},four:{label:'Every 4 weeks',percent:5},two:{label:'Every 2 weeks',percent:10},weekly:{label:'Every week',percent:15}};
@@ -14,7 +15,7 @@ export function cents(value) {
 export function quantity(value) { const n=Number(value); return Number.isFinite(n)?Math.min(10000,Math.max(0,Math.floor(n))):0; }
 export function today() { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); }
 export function fresh() {
-  return {client:'',phone:'',address:'',visitDate:today(),serviceDate:'',dueDate:'',notes:'',privateNotes:'',counts:{windows:0},custom:[],rooms:Object.fromEntries(Object.keys(ROOMS).map(k=>[k,0])),cleanType:'standard',condition:'average',basePrice:'',frequency:'once',windowPrice:'',extras:[],invoiceNumber:'',paymentNotes:'',scopeText:'',documentId:null};
+  return {client:'',clientId:null,phone:'',address:'',visitDate:today(),serviceDate:'',dueDate:'',notes:'',privateNotes:'',counts:{windows:0},custom:[],rooms:Object.fromEntries(Object.keys(ROOMS).map(k=>[k,0])),cleanType:'standard',condition:'average',basePrice:'',frequency:'once',windowPrice:'',extras:[],invoiceNumber:'',paymentNotes:'',scopeText:'',documentId:null};
 }
 export function migrate(raw) {
   const source=raw && typeof raw==='object' && !Array.isArray(raw)?raw:{};
@@ -35,18 +36,23 @@ export function migrate(raw) {
   const extraIds=new Set();
   for(const item of (Array.isArray(source.extras)?source.extras:[])) {
     if(!item || typeof item.id!=='string' || !item.id || extraIds.has(item.id) || typeof item.name!=='string' || !item.name.trim()) continue;
-    extraIds.add(item.id);out.extras.push({id:item.id,name:item.name,condition:Object.hasOwn(CONDITIONS,item.condition)?item.condition:'',quantity:quantity(item.quantity),price:cents(item.price)===null?'':String(item.price)});
+    extraIds.add(item.id);out.extras.push({id:item.id,name:item.name,presetId:EXTRA_PRESETS.some(p=>p.id===item.presetId)?item.presetId:'',condition:Object.hasOwn(CONDITIONS,item.condition)?item.condition:'',quantity:quantity(item.quantity),price:cents(item.price)===null?'':String(item.price)});
   }
   if(typeof source.documentId==='string') out.documentId=source.documentId;
+  if(typeof source.clientId==='string') out.clientId=source.clientId;
   return out;
 }
-export function defaultSettings() {return {businessName:'MG Cleaners',contact:'',paymentNotes:'',basePrices:{standard:'',deep:'',move:'',construction:''},fridge:{light:'',average:'60',heavy:''},oven:'',window:'',checklists:{standard:'',deep:'',move:'',construction:''}};}
+export function defaultSettings() {return {businessName:'MG Cleaners',contact:'',paymentNotes:'',basePrices:{standard:'',deep:'',move:'',construction:''},fridge:{light:'',average:'60',heavy:''},oven:'',window:'',extraPrices:Object.fromEntries(EXTRA_PRESETS.filter(p=>p.id!=='fridge').map(p=>[p.id,''])),marketZip:'93612',checklists:{standard:'',deep:'',move:'',construction:''}};}
 export function normalizeSettings(raw) {
   const defaults=defaultSettings(), s=raw&&typeof raw==='object'?raw:{};
   for(const k of ['businessName','contact','paymentNotes']) if(typeof s[k]==='string') defaults[k]=s[k];
   for(const k of Object.keys(TYPES)) { defaults.basePrices[k]=cents(s.basePrices?.[k])===null?'':String(s.basePrices[k]); if(typeof s.checklists?.[k]==='string') defaults.checklists[k]=s.checklists[k]; }
   for(const k of Object.keys(CONDITIONS)) if(s.fridge && Object.hasOwn(s.fridge,k)) defaults.fridge[k]=cents(s.fridge[k])===null?'':String(s.fridge[k]);
   for(const k of ['oven','window']) defaults[k]=cents(s[k])===null?'':String(s[k]);
+  for(const key of Object.keys(defaults.extraPrices))if(s.extraPrices&&Object.hasOwn(s.extraPrices,key))defaults.extraPrices[key]=cents(s.extraPrices[key])===null?'':String(s.extraPrices[key]);
+  if(!s.extraPrices||!Object.hasOwn(s.extraPrices,'oven'))defaults.extraPrices.oven=defaults.oven;
+  defaults.oven=defaults.extraPrices.oven;
+  if(typeof s.marketZip==='string'&&/^\d{5}$/.test(s.marketZip))defaults.marketZip=s.marketZip;
   return defaults;
 }
 export function calculate(draft) {
