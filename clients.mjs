@@ -1,4 +1,4 @@
-import {migrate,normalizeSettings,normalizeRecords,clone,today} from './pricing.mjs?v=8';
+import {migrate,normalizeSettings,normalizeRecords,clone,today} from './pricing.mjs?v=9';
 export const searchKey=value=>String(value||'').normalize('NFKC').trim().toLocaleLowerCase();
 export function normalizeClients(raw){
  if(!Array.isArray(raw))throw new Error('The client list is invalid.');

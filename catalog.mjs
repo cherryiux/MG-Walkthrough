@@ -1,3 +1,5 @@
+import {SERVICE_CHECKLISTS} from './service-checklists.mjs?v=9';
+export {SERVICE_CHECKLISTS};
 export const EXTRA_PRESETS=[
  {id:'fridge',name:'Inside fridge',unit:'per fridge',icon:'▤'},
  {id:'oven',name:'Inside oven',unit:'per oven',icon:'▣'},
@@ -25,7 +27,7 @@ const shared={
  'Living / dining':['Dust tables and accessible shelves','Clean reachable high-touch surfaces','Vacuum or mop floors'],
  'Entry / hallways':['Dust accessible surfaces','Clean floors and reachable railings']
 };
-export function starterChecklist(type){
+export function legacyStarterChecklist(type){
  const groups=JSON.parse(JSON.stringify(shared));
  if(['deep','move','construction'].includes(type)){
   groups['All rooms'].push('Detail reachable trim, doors and switches');
@@ -38,6 +40,10 @@ export function starterChecklist(type){
  return Object.entries(groups).map(([title,items])=>({title,items}));
 }
 export function checklistText(groups){return groups.map(g=>'['+g.title+']\n'+g.items.map(item=>'• '+item).join('\n')).join('\n\n');}
+export function starterChecklist(type){return JSON.parse(JSON.stringify((SERVICE_CHECKLISTS[type]||SERVICE_CHECKLISTS.standard).groups));}
+export function defaultChecklistText(type){const data=SERVICE_CHECKLISTS[type]||SERVICE_CHECKLISTS.standard;return checklistText([{title:'Summary',items:[data.summary]},...data.groups]);}
+export function normalizeExtraOrder(value){const known=EXTRA_PRESETS.map(p=>p.id);return [...new Set([...(Array.isArray(value)?value.filter(id=>known.includes(id)):[]),...known])];}
+export function orderedExtras(settings){return normalizeExtraOrder(settings.extraOrder).map(id=>EXTRA_PRESETS.find(p=>p.id===id));}
 export function parseChecklist(text){
  const groups=[];let current=null;
  for(const raw of String(text||'').split(/\r?\n/)){const line=raw.trim();if(!line)continue;const heading=line.match(/^\[([^\]]+)\]$/);if(heading){current={title:heading[1],items:[]};groups.push(current);}else{if(!current){current={title:'Agreed services',items:[]};groups.push(current);}current.items.push(line.replace(/^[•*-]\s*/,''));}}

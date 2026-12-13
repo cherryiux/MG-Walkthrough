@@ -1,5 +1,5 @@
-const CACHE='mg-tally-v8';
-const ASSETS=['./','./index.html','./styles.css?v=8','./app.js?v=8','./pricing.mjs?v=8','./catalog.mjs?v=8','./estimator.mjs?v=8','./quote-tools.js?v=8','./clients.mjs?v=8','./features.js?v=8','./icon.png','./manifest.webmanifest'];
+const CACHE='mg-tally-v9';
+const ASSETS=['./','./index.html','./styles.css?v=9','./app.js?v=9','./pricing.mjs?v=9','./catalog.mjs?v=9','./estimator.mjs?v=9','./quote-tools.js?v=9','./clients.mjs?v=9','./features.js?v=9','./workspace-ui.js?v=9','./checklist-editor.js?v=9','./service-checklists.mjs?v=9','./window-services.mjs?v=9','./icon.png','./manifest.webmanifest'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting()));
 });

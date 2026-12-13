@@ -1,11 +1,13 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS} from './catalog.mjs?v=8';
-import {DEFAULT_ROOMS,defaultRoomPricing,normalizeRoomPricing} from './estimator.mjs?v=8';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText} from './catalog.mjs?v=9';
+import {DEFAULT_ROOMS,defaultRoomPricing,normalizeRoomPricing} from './estimator.mjs?v=9';
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 export const TYPES = {standard:'Standard cleaning',deep:'Deep cleaning',move:'Move-in / move-out',construction:'Post-construction'};
 export const FREQUENCIES = {once:{label:'One time',percent:0},four:{label:'Every 4 weeks',percent:5},two:{label:'Every 2 weeks',percent:10},weekly:{label:'Every week',percent:15}};
 export const ROOMS = {bedrooms:'Bedrooms',bathrooms:'Bathrooms',halfBaths:'Half baths',kitchens:'Kitchens',living:'Living / dining'};
 export const CONDITIONS = {light:'Light',average:'Average',heavy:'Heavy'};
+export const ROUNDING={nearest10:'Nearest $10',none:'Exact amount',down10:'Round down to $10',up10:'Round up to $10'};
+export function roundedTotal(value,mode){return mode==='nearest10'?Math.round(value/1000)*1000:mode==='down10'?Math.floor(value/1000)*1000:mode==='up10'?Math.ceil(value/1000)*1000:value;}
 export const clone = value => JSON.parse(JSON.stringify(value));
 export const money = cents => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
 export function cents(value) {
@@ -30,6 +32,7 @@ export function migrate(raw) {
   out.pricingMode=source.pricingMode==='auto'?'auto':source.pricingMode==='manual'?'manual':cents(source.basePrice)===null?'auto':'manual';
   out.adjustmentCents=Number.isSafeInteger(source.adjustmentCents)&&Math.abs(source.adjustmentCents)<=100000000?source.adjustmentCents:0;
   out.windowsOnly=source.windowsOnly===true;
+  out.roundingMode=Object.hasOwn(ROUNDING,source.roundingMode)?source.roundingMode:'none';
   for(const key of ['interiorWindows','exteriorWindows','windowSills'])if(source.windowRates&&Object.hasOwn(source.windowRates,key))out.windowRates[key]=cents(source.windowRates[key])===null?'':String(source.windowRates[key]);
   for(const key of Object.keys(ROOMS)) out.rooms[key]=quantity(source.rooms?.[key]);
   if(!source.pricingMode&&out.pricingMode==='auto'&&!Object.values(out.rooms).some(Boolean))out.rooms={...DEFAULT_ROOMS};
@@ -52,7 +55,10 @@ export function defaultSettings() {return {businessName:'MG Cleaners',contact:''
 export function normalizeSettings(raw) {
   const defaults=defaultSettings(), s=raw&&typeof raw==='object'?raw:{};
   for(const k of ['businessName','contact','paymentNotes']) if(typeof s[k]==='string') defaults[k]=s[k];
-  for(const k of Object.keys(TYPES)) { defaults.basePrices[k]=cents(s.basePrices?.[k])===null?'':String(s.basePrices[k]); if(typeof s.checklists?.[k]==='string') defaults.checklists[k]=s.checklists[k]; }
+  for(const k of Object.keys(TYPES)) { defaults.basePrices[k]=cents(s.basePrices?.[k])===null?'':String(s.basePrices[k]); const value=s.checklists?.[k]; defaults.checklists[k]=typeof value==='string'&&(s.checklistVersion===1||value.trim()&&value!==checklistText(legacyStarterChecklist(k)))?value:defaultChecklistText(k); }
+  defaults.checklistVersion=1;
+  defaults.roundingMode=Object.hasOwn(ROUNDING,s.roundingMode)?s.roundingMode:'nearest10';
+  defaults.extraOrder=normalizeExtraOrder(s.extraOrder);
   for(const k of Object.keys(CONDITIONS)) if(s.fridge && Object.hasOwn(s.fridge,k)) defaults.fridge[k]=cents(s.fridge[k])===null?'':String(s.fridge[k]);
   for(const k of ['oven','window']) defaults[k]=cents(s[k])===null?'':String(s[k]);
   for(const key of Object.keys(defaults.extraPrices))if(s.extraPrices&&Object.hasOwn(s.extraPrices,key))defaults.extraPrices[key]=cents(s.extraPrices[key])===null?'':String(s.extraPrices[key]);
@@ -79,7 +85,8 @@ export function calculate(draft) {
   const subtotal=lines.reduce((sum,line)=>sum+line.amount,0), extras=subtotal-base;
   const frequency=FREQUENCIES[draft.frequency]||FREQUENCIES.once;
   const percent=draft.windowsOnly?0:frequency.percent,discount=Math.round(base*percent/100);
-  return {lines,base,extras,subtotal,discount,total:subtotal-discount,percent,missing};
+  const unroundedTotal=subtotal-discount,total=roundedTotal(unroundedTotal,draft.roundingMode),rounding=total-unroundedTotal;
+  return {lines,base,extras,subtotal,discount,unroundedTotal,rounding,total,percent,missing};
 }
 export function makeDocument(draft,settings,kind,number,id) {
   const d=migrate(draft), result=calculate(d);

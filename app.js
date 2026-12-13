@@ -1,10 +1,11 @@
-import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords} from './pricing.mjs?v=8';
-import {EXTRA_PRESETS,isWindowExtra} from './catalog.mjs?v=8';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=8';
-import {initQuoteTools} from './quote-tools.js?v=8';
-import {normalizeOffice} from './clients.mjs?v=8';
-import {initFeatures} from './features.js?v=8';
-let featureUI=null,quoteUI=null;
+import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords} from './pricing.mjs?v=9';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras} from './catalog.mjs?v=9';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=9';
+import {initQuoteTools} from './quote-tools.js?v=9';
+import {normalizeOffice} from './clients.mjs?v=9';
+import {initFeatures} from './features.js?v=9';
+import {initWorkspaceUI} from './workspace-ui.js?v=9';
+let featureUI=null,quoteUI=null,workspaceUI=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
 const $=id=>document.getElementById(id);
@@ -34,7 +35,7 @@ $('dialogs').innerHTML=`
 let storageBlocked=false,initialProblem='',office, draft;
 try { const raw=localStorage.getItem(DATA_KEY); const parsed=raw?JSON.parse(raw):{}; office=normalizeOffice(parsed); }
 catch {storageBlocked=true;initialProblem='Saved business data could not be read. It has not been overwritten. Export a recovery backup before restoring data.';office=normalizeOffice();}
-try {const saved=localStorage.getItem(STORAGE_KEY);draft=saved?migrate(JSON.parse(saved)):freshWithSettings();}
+try {const saved=localStorage.getItem(STORAGE_KEY),source=saved?JSON.parse(saved):null;draft=source?migrate(source):freshWithSettings();if(source&&!source.roundingMode&&draft.pricingMode==='auto'&&!draft.clientId&&!draft.documentId)draft.roundingMode=office.settings.roundingMode;}
 catch {storageBlocked=true;initialProblem='Your saved draft could not be read. It has not been overwritten. Export a recovery backup from Saved before restoring data.';draft=fresh();}
 let history=[],currentDocument=null,focusSnapshot=null,editedInput=null;
 const message=text=>{$('status').textContent=text;};
@@ -44,7 +45,8 @@ function persist(){syncAutoPrice(draft,office.settings);write(STORAGE_KEY,draft)
 function remember(snapshot=draft){history.push(clone(snapshot));if(history.length>50)history.shift();$('undo').disabled=false;}
 function commitMutation(fn){remember();fn();persist();render();}
 function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
-function freshWithSettings(){const d=fresh();d.basePrice=office.settings.basePrices.standard;d.windowPrice=office.settings.window;d.paymentNotes=office.settings.paymentNotes;d.scopeText=office.settings.checklists.standard;return d;}
+function startNewWalkthrough(){if(confirm('Start a new walkthrough? Saved documents will stay in Saved. Copy or save the current walkthrough first if needed.')){commitMutation(()=>draft=freshWithSettings());message('Ready for the next client.');window.scrollTo({top:0,behavior:'smooth'});}}
+function freshWithSettings(){const d=fresh();d.roundingMode=office.settings.roundingMode;d.basePrice=office.settings.basePrices.standard;d.windowPrice=office.settings.window;d.paymentNotes=office.settings.paymentNotes;d.scopeText=office.settings.checklists.standard;return d;}
 
 function counterControls(id,name,value,room=false){return `<div class="counter-controls"><button type="button" class="step" data-action="count" data-id="${escape(id)}" data-room="${room}" data-delta="-1" aria-label="Subtract one ${escape(name)}" ${value===0?'disabled':''}>−</button><span class="counter-number" aria-label="${escape(name)}: ${value}">${value}</span><button type="button" class="step plus" data-action="count" data-id="${escape(id)}" data-room="${room}" data-delta="1" aria-label="Add one ${escape(name)}">+</button></div>`;}
 function tallyRow(id,name,price,custom=false){const n=quantity(draft.counts[id]);return `<div class="counter-row"><button type="button" class="counter-label" data-action="count" data-id="${escape(id)}" data-delta="1" aria-label="Count one ${escape(name)}">${escape(name)}<small>Tap here to add 1</small></button>${counterControls(id,name,n)}<div class="unit-price"><label for="rate-${escape(id)}">$ per item</label>${priceInput(`id="rate-${escape(id)}" data-rate="${escape(id)}"`,price,'Price')}</div>${custom?`<button type="button" class="remove" data-action="removeItem" data-id="${escape(id)}" aria-label="Remove ${escape(name)}">×</button>`:''}</div>`;}
@@ -55,7 +57,7 @@ function renderCounters(){
   $('tallyCount').textContent='('+draft.custom.reduce((sum,item)=>sum+quantity(draft.counts[item.id]),0)+')';
 }
 function renderExtras(){
-  $('extraPresets').innerHTML=EXTRA_PRESETS.filter(p=>!isWindowExtra({presetId:p.id})).map(p=>{const rate=p.id==='fridge'?office.settings.fridge.average:office.settings.extraPrices[p.id],amount=cents(rate);return `<button class="extra-add" type="button" data-action="${['fridge','oven'].includes(p.id)?p.id:'presetExtra'}" data-preset="${p.id}"><span class="extra-icon" aria-hidden="true">${p.icon}</span><span>${p.name}<small>${amount===null?'Set default':(p.id==='fridge'?'Average ':'')+money(amount)+(p.unit==='per window'?' / window':'')}</small></span><span aria-hidden="true">+</span></button>`;}).join('');
+  $('extraPresets').innerHTML=orderedExtras(office.settings).filter(p=>!isWindowExtra({presetId:p.id})).map(p=>{const rate=p.id==='fridge'?office.settings.fridge.average:office.settings.extraPrices[p.id],amount=cents(rate);return `<button class="extra-add" type="button" data-action="${['fridge','oven'].includes(p.id)?p.id:'presetExtra'}" data-preset="${p.id}"><span class="extra-icon" aria-hidden="true">${p.icon}</span><span>${p.name}<small>${amount===null?'Set default':(p.id==='fridge'?'Average ':'')+money(amount)+(p.unit==='per window'?' / window':'')}</small></span><span aria-hidden="true">+</span></button>`;}).join('');
   $('extras').innerHTML=draft.extras.filter(e=>!isWindowExtra(e)).map(e=>`<div class="extra-card"><div class="extra-card-head"><strong>${escape(e.name)}</strong><button type="button" class="remove" data-action="removeExtra" data-id="${escape(e.id)}" aria-label="Remove ${escape(e.name)}">Remove</button></div><div class="fields ${e.condition?'three':'two'}">${e.condition?`<div><label for="condition-${escape(e.id)}">Condition</label><select id="condition-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="condition">${Object.entries(CONDITIONS).map(([k,v])=>`<option value="${k}" ${e.condition===k?'selected':''}>${v}</option>`).join('')}</select></div>`:''}<div><label for="quantity-${escape(e.id)}">Qty</label><input id="quantity-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="quantity" type="number" min="1" max="10000" step="1" inputmode="numeric" value="${e.quantity}"></div><div><label for="price-${escape(e.id)}">${EXTRA_PRESETS.find(p=>p.id===e.presetId)?.unit==='per window'?'Per window ($)':'Price each ($)'}</label>${priceInput(`id="price-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="price"`,e.price)}</div></div></div>`).join('');
 }
 function renderSummary(){
@@ -67,13 +69,14 @@ function renderSummary(){
   $('quoteLines').innerHTML=line(draft.windowsOnly?'House cleaning base':TYPES[draft.cleanType],!draft.windowsOnly&&cents(draft.basePrice)===null?'Set price':money(r.base))+line('Extras · full price',money(r.extras))+(r.percent?line(`Cleaning discount · ${r.percent}%`,'−'+money(r.discount),'savings'):'')+line('Total per visit',amount,'total');
   $('priceWarning').textContent=complete?'':`Set a price for ${r.missing.join(', ')}. Enter 0 for an included service.`;
   $('frequencyComparison').innerHTML='<h3>COMPARE CLEANING FREQUENCIES</h3>'+Object.entries(FREQUENCIES).map(([key,f])=>`<div class="comparison-row ${key===draft.frequency?'selected':''}"><span>${f.label}${f.percent?' · −'+f.percent+'%':''}</span><strong>${(complete?'':'From ')+money(calculate({...draft,frequency:key}).total)}</strong></div>`).join('');
+  if(r.rounding){const row=document.createElement('p');row.className='rounding-line';row.innerHTML='<span>Rounding adjustment</span><strong>'+(r.rounding>0?'+':'−')+money(Math.abs(r.rounding))+'</strong>';$('quoteLines').insertBefore(row,$('quoteLines').lastElementChild);}
   $('mobileBreakdown').innerHTML=$('quoteLines').innerHTML;
   $('mobilePriceWarning').textContent=$('priceWarning').textContent;
   $('mobileComparison').innerHTML=$('frequencyComparison').innerHTML;
   const shortFrequency={once:'One time',four:'4 weeks',two:'2 weeks',weekly:'Weekly'};
   $('frequencies').innerHTML=Object.entries(FREQUENCIES).map(([key,f])=>`<button type="button" class="frequency" data-action="frequency" data-value="${key}" aria-label="${f.label}${f.percent?', '+f.percent+'% off cleaning':''}" aria-pressed="${key===draft.frequency}">${shortFrequency[key]}<strong>${f.percent?'−'+f.percent+'%':'No discount'}</strong></button>`).join('');
   $('notesBadge').textContent=draft.notes||draft.privateNotes?'Notes saved':'Optional';
-  $('undo').disabled=history.length===0;$('recordCount').textContent=office.records.length;featureUI?.renderSummary();quoteUI?.renderSummary();
+  $('undo').disabled=history.length===0;$('recordCount').textContent=office.records.length;featureUI?.renderSummary();quoteUI?.renderSummary();workspaceUI?.renderSummary();
   if($('mobilePriceNote')){$('mobilePriceNote').textContent=complete?'':r.missing.length+' price / selection needed';$('mobilePriceNote').hidden=complete;}
   document.querySelector('.quote-caption').textContent=complete?'per cleaning visit':'Current subtotal · some prices or selections still needed';
 }
@@ -84,19 +87,19 @@ function render(){
   renderCounters();renderExtras();renderSummary();featureUI?.render();quoteUI?.render();
 }
 
-function showSettings(){
+function showSettings(section='business'){
   const s=office.settings, form=$('settingsForm');form.elements.businessName.value=s.businessName;form.elements.contact.value=s.contact;form.elements.paymentNotes.value=s.paymentNotes;form.elements.oven.value=s.oven;form.elements.window.value=s.window;
   $('baseSettings').innerHTML=Object.entries(TYPES).map(([k,v])=>`<div><label for="default-${k}">${v} ($)</label>${priceInput(`id="default-${k}" name="base-${k}"`,s.basePrices[k],'Quote per job')}</div>`).join('');
   $('fridgeSettings').innerHTML=Object.entries(CONDITIONS).map(([k,v])=>`<div><label for="fridge-${k}">${v} ($)</label>${priceInput(`id="fridge-${k}" name="fridge-${k}"`,s.fridge[k],'Quote per job')}</div>`).join('');
   $('checklistSettings').innerHTML=Object.entries(TYPES).map(([k,v])=>`<div><label for="checklist-${k}">${v}</label><textarea name="checklist-${k}" id="checklist-${k}">${escape(s.checklists[k])}</textarea></div>`).join('');
-  featureUI?.settingsOpened();quoteUI?.settingsOpened();$('settingsDialog').showModal();
+  featureUI?.settingsOpened();quoteUI?.settingsOpened();workspaceUI?.settingsOpened(section);$('settingsDialog').showModal();
 }
 $('settingsForm').addEventListener('submit',event=>{
   event.preventDefault();const fd=new FormData(event.currentTarget),s=normalizeSettings();
   for(const k of ['businessName','contact','paymentNotes','oven','window'])s[k]=String(fd.get(k)||'').trim();
   for(const k of Object.keys(TYPES)){s.basePrices[k]=String(fd.get('base-'+k)||'');s.checklists[k]=String(fd.get('checklist-'+k)||'');}
   for(const k of Object.keys(CONDITIONS))s.fridge[k]=String(fd.get('fridge-'+k)||'');
-  s.extraPrices={...office.settings.extraPrices,...featureUI.settingsValues(fd),oven:s.oven};s.marketZip=office.settings.marketZip;s.roomPricing=quoteUI.settingsValues(fd);
+  s.extraPrices={...office.settings.extraPrices,...featureUI.settingsValues(fd),oven:s.oven};s.marketZip=office.settings.marketZip;s.roomPricing=quoteUI.settingsValues(fd);s.extraOrder=workspaceUI.extraOrder();s.roundingMode=String(fd.get('roundingMode')||'nearest10');
   const next={...office,settings:normalizeSettings(s)};if(!write(DATA_KEY,next)){alert('Settings could not be saved. Export a backup before closing.');return;}office=next;$('settingsDialog').close();persist();render();message(draft.pricingMode==='auto'?'Defaults saved. Automatic base refreshed; existing extra rates kept.':'Defaults saved. Fixed quote and existing extra rates kept.');
 });
 
@@ -109,9 +112,9 @@ function documentMarkup(doc){
   const {draft:d,calculation:r,business:b}=doc,isInvoice=doc.kind==='invoice';
   const section=(title,content)=>content?`<section class="document-section"><h3>${title}</h3><p>${escape(content)}</p></section>`:'';
   const rooms=d.windowsOnly?'':Object.entries(ROOMS).filter(([k])=>d.rooms[k]>0).map(([k,name])=>`${name}: ${d.rooms[k]}`).join(' · ');
-  return `<div class="invoice-header"><div><h1 class="invoice-brand">${escape(b.businessName||'MG Cleaners')}</h1><div class="invoice-meta">${escape(b.contact)}</div></div><div><strong class="invoice-kind">${isInvoice?'Invoice':'Estimate'}</strong><p class="invoice-number">${escape(doc.number)}</p><div class="invoice-meta">Issued ${escape(formattedDate(d.visitDate))}${isInvoice&&d.dueDate?'\nDue '+escape(formattedDate(d.dueDate)):''}</div></div></div><div class="bill-to"><div><h3>${isInvoice?'Bill to':'Prepared for'}</h3><p><strong>${escape(d.client)}</strong></p><p>${escape(d.address)}</p><p>${escape(d.phone)}</p></div><div><h3>The service</h3><p>${escape(FREQUENCIES[d.frequency].label)}</p>${d.serviceDate?`<p>${escape(formattedDate(d.serviceDate))}</p>`:''}</div></div><table class="invoice-table"><thead><tr><th scope="col">Service</th><th scope="col">Qty</th><th scope="col">Rate</th><th scope="col">Amount</th></tr></thead><tbody>${r.lines.map(l=>`<tr><td>${escape(l.name)}</td><td>${l.quantity}</td><td>${money(l.unit)}</td><td>${money(l.amount)}</td></tr>`).join('')}</tbody></table><div class="invoice-totals"><p><span>Subtotal</span><span>${money(r.subtotal)}</span></p>${r.percent?`<p><span>${r.percent}% off main cleaning</span><span>−${money(r.discount)}</span></p>`:''}<p class="grand-total"><strong>${isInvoice?'Total due':'Estimated total'}</strong><strong>${money(r.total)}</strong></p></div>${section('Service scope',[rooms,d.windowsOnly?'':d.scopeText].filter(Boolean).join('\n'))}${section('Client requests & notes',d.notes)}${isInvoice?section('Payment instructions',d.paymentNotes||b.paymentNotes):section('About this estimate','Per cleaning visit. Repeat-cleaning discounts apply only to the main cleaning. Extras are charged separately.')}<p class="document-thanks">Thank you for choosing ${escape(b.businessName||'MG Cleaners')}.</p>`;
+  return `<div class="invoice-header"><div><h1 class="invoice-brand">${escape(b.businessName||'MG Cleaners')}</h1><div class="invoice-meta">${escape(b.contact)}</div></div><div><strong class="invoice-kind">${isInvoice?'Invoice':'Estimate'}</strong><p class="invoice-number">${escape(doc.number)}</p><div class="invoice-meta">Issued ${escape(formattedDate(d.visitDate))}${isInvoice&&d.dueDate?'\nDue '+escape(formattedDate(d.dueDate)):''}</div></div></div><div class="bill-to"><div><h3>${isInvoice?'Bill to':'Prepared for'}</h3><p><strong>${escape(d.client)}</strong></p><p>${escape(d.address)}</p><p>${escape(d.phone)}</p></div><div><h3>The service</h3><p>${escape(FREQUENCIES[d.frequency].label)}</p>${d.serviceDate?`<p>${escape(formattedDate(d.serviceDate))}</p>`:''}</div></div><table class="invoice-table"><thead><tr><th scope="col">Service</th><th scope="col">Qty</th><th scope="col">Rate</th><th scope="col">Amount</th></tr></thead><tbody>${r.lines.map(l=>`<tr><td>${escape(l.name)}</td><td>${l.quantity}</td><td>${money(l.unit)}</td><td>${money(l.amount)}</td></tr>`).join('')}</tbody></table><div class="invoice-totals"><p><span>Subtotal</span><span>${money(r.subtotal)}</span></p>${r.percent?`<p><span>${r.percent}% off main cleaning</span><span>−${money(r.discount)}</span></p>`:''}${r.rounding?`<p><span>Rounding adjustment</span><span>${r.rounding>0?'+':'−'}${money(Math.abs(r.rounding))}</span></p>`:''}<p class="grand-total"><strong>${isInvoice?'Total due':'Estimated total'}</strong><strong>${money(r.total)}</strong></p></div>${section('Service scope',[rooms,d.windowsOnly?'':d.scopeText].filter(Boolean).join('\n'))}${section('Client requests & notes',d.notes)}${isInvoice?section('Payment instructions',d.paymentNotes||b.paymentNotes):section('About this estimate','Per cleaning visit. Repeat-cleaning discounts apply only to the main cleaning. Extras are charged separately.')}<p class="document-thanks">Thank you for choosing ${escape(b.businessName||'MG Cleaners')}.</p>`;
 }
-function documentText(doc){const d=doc.draft,r=doc.calculation,b=doc.business;return [b.businessName,doc.kind.toUpperCase()+' '+doc.number,b.contact,'',`Client: ${d.client}`,d.address,d.phone,`Issued: ${formattedDate(d.visitDate)}`,d.serviceDate?'Cleaning date: '+formattedDate(d.serviceDate):'',doc.kind==='invoice'&&d.dueDate?'Due: '+formattedDate(d.dueDate):'',FREQUENCIES[d.frequency].label,'',...r.lines.map(l=>`${l.name} · ${l.quantity} × ${money(l.unit)} = ${money(l.amount)}`),`Subtotal: ${money(r.subtotal)}`,r.percent?`${r.percent}% off main cleaning: −${money(r.discount)}`:'',`${doc.kind==='invoice'?'Total due':'Estimated total'}: ${money(r.total)}`,'',!d.windowsOnly&&d.scopeText?'SERVICE SCOPE\n'+d.scopeText:'',d.notes?'CLIENT NOTES\n'+d.notes:'',doc.kind==='invoice'?(d.paymentNotes||b.paymentNotes):'Per cleaning visit. Discounts apply only to the main cleaning; extras stay at full price.'].filter(v=>v!==undefined&&v!==null).join('\n');}
+function documentText(doc){const d=doc.draft,r=doc.calculation,b=doc.business;return [b.businessName,doc.kind.toUpperCase()+' '+doc.number,b.contact,'',`Client: ${d.client}`,d.address,d.phone,`Issued: ${formattedDate(d.visitDate)}`,d.serviceDate?'Cleaning date: '+formattedDate(d.serviceDate):'',doc.kind==='invoice'&&d.dueDate?'Due: '+formattedDate(d.dueDate):'',FREQUENCIES[d.frequency].label,'',...r.lines.map(l=>`${l.name} · ${l.quantity} × ${money(l.unit)} = ${money(l.amount)}`),`Subtotal: ${money(r.subtotal)}`,r.percent?`${r.percent}% off main cleaning: −${money(r.discount)}`:'',r.rounding?'Rounding adjustment: '+(r.rounding>0?'+':'−')+money(Math.abs(r.rounding)):'',`${doc.kind==='invoice'?'Total due':'Estimated total'}: ${money(r.total)}`,'',!d.windowsOnly&&d.scopeText?'SERVICE SCOPE\n'+d.scopeText:'',d.notes?'CLIENT NOTES\n'+d.notes:'',doc.kind==='invoice'?(d.paymentNotes||b.paymentNotes):'Per cleaning visit. Discounts apply only to the main cleaning; extras stay at full price.'].filter(v=>v!==undefined&&v!==null).join('\n');}
 function showDocument(doc){if($('priceDetailsDialog').open)$('priceDetailsDialog').close();currentDocument=doc;$('documentTitle').textContent=(doc.kind==='invoice'?'Invoice':'Estimate')+' · '+doc.number;$('documentPreview').innerHTML=documentMarkup(doc);$('convertButton').hidden=doc.kind!=='estimate';$('documentStatus').textContent='Saved on this device.';if(!$('documentDialog').open)$('documentDialog').showModal();}
 function saveDocument(kind){
   try{
@@ -142,7 +145,8 @@ document.addEventListener('click',async event=>{
   const close=event.target.closest('[data-close]');if(close){close.closest('dialog').close();return;}
   const btn=event.target.closest('[data-action]');if(!btn)return;
   const {action,id,value}=btn.dataset;
-  if(action==='settings')showSettings();
+  if(action==='settings')workspaceUI.open();
+  else if(action==='resetDraft'){commitMutation(()=>{draft=freshWithSettings();for(const k of Object.keys(ROOMS))draft.rooms[k]=0;draft.basePrice='0';});message('Walkthrough reset to zero. Undo restores the previous draft.');}
   else if(action==='clientDetails')$('clientDialog').showModal();
   else if(action==='priceDetails')$('priceDetailsDialog').showModal();
   else if(action==='refreshApp'){if(write(STORAGE_KEY,draft))location.reload();}
@@ -155,7 +159,7 @@ document.addEventListener('click',async event=>{
   else if(action==='removeExtra')commitMutation(()=>draft.extras=draft.extras.filter(x=>x.id!==id));
   else if(action==='removeItem'){if(confirm('Remove this counted item?'))commitMutation(()=>{draft.custom=draft.custom.filter(x=>x.id!==id);delete draft.counts[id];});}
   else if(action==='undo'){if(!history.length)return;draft=history.pop();persist();render();message('Last change undone.');}
-  else if(action==='new'){if(confirm('Start a new walkthrough? Saved documents will stay in Saved. Copy or save the current walkthrough first if needed.')){commitMutation(()=>draft=freshWithSettings());message('Ready for the next client.');window.scrollTo({top:0,behavior:'smooth'});}}
+  else if(action==='new')startNewWalkthrough();
   else if(action==='estimate'||action==='invoice')saveDocument(action);
   else if(action==='walkthrough'){download(walkthroughText(),'MG_Walkthrough_'+today()+'.txt','text/plain;charset=utf-8');message('Walkthrough text downloaded. Private notes are excluded.');}
   else if(action==='openRecord'){const record=office.records.find(x=>x.id===id);if(record){$('recordsDialog').close();showDocument(record);}}
@@ -189,6 +193,7 @@ quoteUI=initQuoteTools({
  office:()=>office,draft:()=>draft,escape,priceInput,tallyRow,uid,persist,remember,
  mutate:fn=>commitMutation(fn),updateSummary:renderSummary
 });
+workspaceUI=initWorkspaceUI({office:()=>office,draft:()=>draft,escape,showSettings,featureUI,newWalkthrough:startNewWalkthrough,mutate:fn=>commitMutation(fn)});
 if(initialProblem)warn(initialProblem);
 render();message('Ready · saved on this device.');
 if('serviceWorker' in navigator && (location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname))){

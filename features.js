@@ -1,6 +1,7 @@
-import {EXTRA_PRESETS,starterChecklist,checklistText,parseChecklist,MARKET} from './catalog.mjs?v=8';
-import {clientMatches,loadClient,saveClient,searchKey} from './clients.mjs?v=8';
-import {TYPES,FREQUENCIES,calculate,money,cents} from './pricing.mjs?v=8';
+import {initChecklistEditor} from './checklist-editor.js?v=9';
+import {EXTRA_PRESETS,MARKET} from './catalog.mjs?v=9';
+import {clientMatches,loadClient,saveClient,searchKey} from './clients.mjs?v=9';
+import {TYPES,FREQUENCIES,calculate,money,cents} from './pricing.mjs?v=9';
 
 export function initFeatures(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
@@ -12,25 +13,18 @@ export function initFeatures(ctx){
  $('cleanTypes').insertAdjacentHTML('afterend','<div class="cleaning-tools"><button type="button" class="included-button" data-action="included">What’s included? <span aria-hidden="true">›</span></button><button type="button" class="text-button" data-action="market">Local prices</button></div>');
  $('dialogs').insertAdjacentHTML('beforeend',`
  <dialog id="clientsDialog" class="wide-dialog"><div class="dialog-heading"><h2>Client book</h2><button type="button" class="close" data-close aria-label="Close client book">×</button></div><div class="dialog-body"><label for="clientSearch">Find a client or address</label><input id="clientSearch" type="search" placeholder="Name, phone, or address"><div id="clientList"></div><p class="hint">Profiles and agreements are saved only in this browser. Export a backup from Saved before clearing browser data or changing devices.</p></div></dialog>
- <dialog id="includedDialog" class="wide-dialog"><div class="dialog-heading"><div><p class="eyebrow">WHAT’S INCLUDED</p><h2 id="includedTitle"></h2></div><button type="button" class="close" data-close aria-label="Close included services">×</button></div><div class="dialog-body"><p id="checklistNotice" class="hint"></p><div id="checklistGroups" class="checklist-grid"></div><div id="checklistEditor" hidden><label for="checklistEdit">Edit services · use [Category] headings</label><textarea id="checklistEdit" rows="16"></textarea></div><p class="hint">Review the services before applying them. Extras stay separately priced unless you explicitly include them in the scope.</p><div class="button-row"><button type="button" class="btn secondary" data-action="editChecklist">Edit checklist</button><button type="button" class="btn outline" data-action="shareChecklist">Copy checklist</button></div><p id="checklistStatus" role="status"></p></div><div class="dialog-footer checklist-actions"><button type="button" class="btn outline" data-action="defaultChecklist">Save as type default</button><button type="button" class="btn" data-action="applyChecklist">Use for this quote</button></div></dialog>
+ <dialog id="includedDialog" class="wide-dialog"></dialog>
  <dialog id="marketDialog" class="wide-dialog"><div class="dialog-heading"><div><p class="eyebrow">PUBLISHED LOCAL REFERENCES</p><h2>Compare local prices</h2></div><button type="button" class="close" data-close aria-label="Close local prices">×</button></div><div class="dialog-body"><form id="marketForm"><div class="fields two"><div><label for="marketZip">ZIP code</label><input id="marketZip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" required></div><div><label for="marketType">Cleaning type</label><select id="marketType">${Object.entries(TYPES).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></div><div class="full"><label for="marketBand">Comparable home size</label><select id="marketBand"><option value="">Choose a home size</option>${MARKET.bands.map(b=>`<option value="${b.id}">${b.label}</option>`).join('')}</select></div></div><button type="submit" class="btn secondary">Compare references</button></form><div id="marketResults"></div></div></dialog>`);
  document.querySelector('#settingsForm .dialog-body').insertAdjacentHTML('beforeend','<section id="extraPresetSettings"><h3>Extra preset prices</h3><p class="hint">Set these once. Each added extra starts with your saved price; job-specific changes do not overwrite defaults. Window prices are per window; other fees are per job or appliance.</p><div id="extraPresetFields" class="fields two"></div></section>');
  $('fridgeSettings').nextElementSibling.insertAdjacentElement('afterend',$('extraPresetSettings'));
  $('baseSettings').previousElementSibling.previousElementSibling.id='pricingSettingsHeading';
- let checklistValue='',checklistType='standard';
+ const checklistUI=initChecklistEditor(ctx);
  const quoteLabel=d=>{const r=calculate(d);return r.missing.length?'Price not quoted':money(r.total)+' / visit';};
  function renderHints(){const profile=ctx.office().clients.find(p=>p.id===ctx.draft().clientId);$('clientAgreementHint').hidden=!profile;if(profile)$('clientAgreementHint').textContent='Saved terms: '+quoteLabel(profile.agreement)+' · '+FREQUENCIES[profile.agreement.frequency].label;$('saveClientButton').textContent=profile?'Update saved terms':'Save client profile';}
  function hideSuggestions(){client.setAttribute('aria-expanded','false');$('clientSuggestions').hidden=true;}
  function suggestions(){const query=client.value.trim(),matches=query?clientMatches(ctx.office().clients,query).slice(0,6):[];client.setAttribute('aria-expanded',String(matches.length>0));$('clientSuggestions').hidden=!matches.length;$('clientSuggestions').innerHTML=matches.map(p=>`<button type="button" role="option" aria-selected="false" data-action="loadClient" data-id="${e(p.id)}"><strong>${e(p.agreement.client)}</strong><small>${e(p.agreement.address||FREQUENCIES[p.agreement.frequency].label)} · ${e(quoteLabel(p.agreement))}</small></button>`).join('');}
- function renderClients(){const profiles=clientMatches(ctx.office().clients,$('clientSearch').value);$('clientList').innerHTML=profiles.length?profiles.map(p=>`<div class="record"><button type="button" class="record-open" data-action="loadClient" data-id="${e(p.id)}"><strong>${e(p.agreement.client)}</strong><small>${e(p.agreement.address||FREQUENCIES[p.agreement.frequency].label)}<br>${e(quoteLabel(p.agreement))} · ${p.agreement.extras.length} extras</small></button><button type="button" class="remove" data-action="deleteClient" data-id="${e(p.id)}" aria-label="Delete client ${e(p.agreement.client)}">Delete</button></div>`).join(''):'<p class="hint">No matching clients. Enter the client name in the walkthrough, then use Details → Save client profile.</p>';}
- function selectedChecklist(){return $('checklistEditor').hidden?checklistValue:$('checklistEdit').value;}
- function drawChecklist(){const groups=parseChecklist(checklistValue);$('checklistGroups').innerHTML=groups.length?groups.map((g,index)=>`<details class="checklist-category"><summary><span class="category-mark" aria-hidden="true">${e(g.title.slice(0,2).toUpperCase())}</span><strong>${e(g.title)}</strong><small>${g.items.length} tasks <span aria-hidden="true">›</span></small></summary><ul>${g.items.map(item=>`<li>${e(item)}</li>`).join('')}</ul></details>`).join(''):'<p class="hint">No services listed yet. Edit this checklist to add your scope.</p>';}
- function showChecklist(){
-  const d=ctx.draft();checklistType=d.cleanType;
-  checklistValue=d.scopeText||ctx.office().settings.checklists[checklistType]||checklistText(starterChecklist(checklistType));
-  $('includedTitle').textContent=TYPES[checklistType];$('checklistNotice').textContent=d.scopeText?'This quote’s agreed service scope.':ctx.office().settings.checklists[checklistType]?'Your saved checklist. Use for this quote to include it on client documents.':'Starter checklist — review and edit for MG Cleaners before using it. Nothing is added to your quote until you apply it.';
-  $('checklistEditor').hidden=true;$('checklistGroups').hidden=false;$('checklistStatus').textContent='';drawChecklist();$('includedDialog').showModal();
- }
+ function renderClients(){const profiles=clientMatches(ctx.office().clients,$('clientSearch').value);$('clientList').innerHTML=profiles.length?profiles.map(p=>`<div class="record"><button type="button" class="record-open" data-action="clientInfo" data-id="${e(p.id)}"><strong>${e(p.agreement.client)}</strong><small>${e(p.agreement.address||FREQUENCIES[p.agreement.frequency].label)}<br>${e(quoteLabel(p.agreement))} · ${p.agreement.extras.length} extras</small></button><button type="button" class="remove" data-action="deleteClient" data-id="${e(p.id)}" aria-label="Delete client ${e(p.agreement.client)}">Delete</button></div>`).join(''):'<p class="hint">No matching clients. Enter the client name in the walkthrough, then use Details → Save client profile.</p>';}
+ function loadAgreement(id){const profile=ctx.office().clients.find(p=>p.id===id);if(!profile)return;ctx.replaceDraft(loadClient(profile));hideSuggestions();if($('clientsDialog').open)$('clientsDialog').close();ctx.message('Saved agreement loaded. Use Undo to return to the previous draft.');}
  function renderMarket(){
   const zip=$('marketZip').value,type=$('marketType').value,band=MARKET.bands.find(b=>b.id===$('marketBand').value);
   if(zip!==MARKET.zip){$('marketResults').innerHTML=`<p class="notice">There are no verified saved references for ${e(zip)} yet. This release includes Clovis / Fresno references for 93612.</p><a class="text-button" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=${encodeURIComponent('house cleaning published prices '+zip)}">Research published prices for this ZIP ↗</a>`;return;}
@@ -53,17 +47,17 @@ export function initFeatures(ctx){
     const clients=saveClient(ctx.office().clients,d,profileId);if(ctx.saveOffice({...ctx.office(),clients})){d.clientId=profileId;d.pricingMode='manual';d.adjustmentCents=0;ctx.persist();ctx.refresh();renderHints();ctx.message('Client agreement saved on this device.');$('clientDialog').close();}
    }catch(error){alert(error.message);}
   }
-  else if(action==='loadClient'){const profile=ctx.office().clients.find(p=>p.id===id);if(profile){ctx.replaceDraft(loadClient(profile));hideSuggestions();if($('clientsDialog').open)$('clientsDialog').close();ctx.message('Saved agreement loaded. Use Undo to return to the previous draft.');}}
+  else if(action==='loadClient')loadAgreement(id);
   else if(action==='deleteClient'){const profile=ctx.office().clients.find(p=>p.id===id);if(profile&&confirm('Delete this saved client profile? Saved invoices and estimates will remain.')){if(ctx.saveOffice({...ctx.office(),clients:ctx.office().clients.filter(p=>p.id!==id)})){if(ctx.draft().clientId===id){ctx.draft().clientId=null;ctx.persist();}renderClients();renderHints();}}}
-  else if(action==='included')showChecklist();
-  else if(action==='editChecklist'){$('checklistEdit').value=selectedChecklist();$('checklistEditor').hidden=false;$('checklistGroups').hidden=true;$('checklistEdit').focus();}
-  else if(action==='applyChecklist'){ctx.mutate(()=>ctx.draft().scopeText=selectedChecklist());$('includedDialog').close();ctx.message('Checklist applied to this quote.');}
-  else if(action==='defaultChecklist'){const next={...ctx.office(),settings:{...ctx.office().settings,checklists:{...ctx.office().settings.checklists,[checklistType]:selectedChecklist()}}};if(ctx.saveOffice(next))$('checklistStatus').textContent='Default saved for '+TYPES[checklistType]+'. Current client agreements are unchanged.';}
-  else if(action==='shareChecklist'){try{await navigator.clipboard.writeText(TYPES[checklistType]+'\n\n'+selectedChecklist());$('checklistStatus').textContent='Copied. Paste the checklist into your message.';}catch{$('checklistStatus').textContent='Copy is unavailable. Use Edit checklist to select and copy the text.';}}
-  else if(action==='prices'){ctx.showSettings();$('pricingSettingsHeading').scrollIntoView({block:'start'});}
+  else if(action==='included')checklistUI.open();
+  else if(action==='prices')ctx.showSettings('extras');
   else if(action==='market'){$('marketZip').value=ctx.office().settings.marketZip;$('marketType').value=ctx.draft().cleanType;renderMarket();$('marketDialog').showModal();}
  });
  return {
+  loadAgreement,
+  openClients(){renderClients();$('clientsDialog').showModal();},
+  openMarket(){document.querySelector('[data-action="market"]').click();},
+  openChecklist(){checklistUI.open(true);},
   render(){renderHints();hideSuggestions();if($('clientsDialog').open)renderClients();},
   renderSummary:renderHints,
   settingsOpened(){$('extraPresetFields').innerHTML=EXTRA_PRESETS.filter(p=>!['fridge','oven'].includes(p.id)).map(p=>`<div><label for="preset-${p.id}">${p.name} · ${p.unit} ($)</label>${ctx.priceInput(`id="preset-${p.id}" name="preset-${p.id}"`,ctx.office().settings.extraPrices[p.id],'Set default')}</div>`).join('');},
