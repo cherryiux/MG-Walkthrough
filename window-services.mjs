@@ -1,5 +1,5 @@
-import {WINDOW_SERVICES} from './catalog.mjs?v=13';
-import {quantity} from './pricing.mjs?v=13';
+import {WINDOW_SERVICES} from './catalog.mjs?v=14';
+import {quantity} from './pricing.mjs?v=14';
 
 // Set a count, rather than adding it, so tapping Apply twice cannot double-charge.
 export function setWindowCounts(draft,ids,count,defaultRates,uid){

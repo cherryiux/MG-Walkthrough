@@ -1,6 +1,6 @@
-import {TYPES,bedPolicyText} from './pricing.mjs?v=13';
-import {parseChecklist,checklistText,defaultChecklistText} from './catalog.mjs?v=13';
-import {checklistPdf,readyPdfButtons,savePdf,sharePdf} from './pdf-export.js?v=13';
+import {TYPES,bedPolicyText} from './pricing.mjs?v=14';
+import {parseChecklist,checklistText,defaultChecklistText} from './catalog.mjs?v=14';
+import {checklistPdf,readyPdfButtons,savePdf,sharePdf} from './pdf-export.js?v=14';
 
 export function initChecklistEditor(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape,dialog=$('includedDialog');

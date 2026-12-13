@@ -1,6 +1,6 @@
-import {PRICING_METHODS,VISIBILITY,FREQUENCIES} from './quote-rules.mjs?v=13';
-import {TYPES} from './pricing.mjs?v=13';
-import {EXTRA_PRESETS} from './catalog.mjs?v=13';
+import {PRICING_METHODS,VISIBILITY,FREQUENCIES} from './quote-rules.mjs?v=14';
+import {TYPES} from './pricing.mjs?v=14';
+import {EXTRA_PRESETS} from './catalog.mjs?v=14';
 
 export function initQuoteSettings(ctx) {
   const $ = id => document.getElementById(id);
@@ -19,7 +19,7 @@ export function initQuoteSettings(ctx) {
     <div id="unitSettings"></div>
     <h3>Minimum charge</h3>
     <p class="hint">The total for a visit stays at or above this amount after extras, discounts, and rounding. A blank service minimum uses the general minimum.</p>
-    <label for="minimum-all">All cleanings ($)</label>${ctx.priceInput('name="minimum" id="minimum-all"','','No minimum')}
+    <label for="minimum-all">All cleanings</label>${ctx.priceInput('name="minimum" id="minimum-all"','','No minimum')}
     <div class="fields two" id="minimumSettings"></div>`);
   section('cleanings').insertAdjacentHTML('beforeend',`
     <p class="hint">Choose the services you offer and their repeat-visit discounts. Discounts apply to the main cleaning.</p>
@@ -41,7 +41,7 @@ export function initQuoteSettings(ctx) {
         <div id="quoteHours"><label for="hours">Estimated hours</label><input type="number" id="hours" data-field="hours" min="0.01" max="10000" step="0.01" inputmode="decimal"></div>
         <div id="quoteTeam"><label for="teamSize">Cleaners</label><input type="number" id="teamSize" data-field="teamSize" min="1" max="100" step="1" inputmode="numeric"></div>
         <div id="quoteArea"><label for="squareFeet">Square feet to clean</label><input type="number" id="squareFeet" data-field="squareFeet" min="1" max="10000000" step="1" inputmode="numeric"></div>
-        <div id="quoteRate"><label for="unitRate" id="unitRateLabel">Rate ($)</label><input type="number" id="unitRate" data-field="unitRate" min="0" max="1000000" step="0.0001" inputmode="decimal" placeholder="Set rate"></div>
+        <div id="quoteRate"><label for="unitRate" id="unitRateLabel">Rate</label>${ctx.priceInput('id="unitRate" data-field="unitRate"','','Set rate','0.0001')}</div>
       </div>
     </div>`);
 
@@ -51,7 +51,7 @@ export function initQuoteSettings(ctx) {
     const id = preset.id;
     return `<div class="custom-extra-setting" data-custom-preset="${id}"><div class="fields two">
       <div><label for="name-${id}">Extra name</label><input id="name-${id}" name="name-${id}" maxlength="100" value="${ctx.escape(preset.name)}"></div>
-      <div><label for="rate-${id}">Price each ($)</label>${moneyInput('rate-'+id,price)}</div>
+      <div><label for="rate-${id}">Price each</label>${moneyInput('rate-'+id,price)}</div>
       </div><div class="button-row"><label class="setting-check"><input type="checkbox" name="show-${id}" ${visible?'checked':''}> Show in walkthrough</label>
       <button type="button" class="text-button" data-remove-preset="${id}">Remove preset</button></div></div>`;
   }
@@ -84,9 +84,9 @@ export function initQuoteSettings(ctx) {
     form.includeChecklist.checked=settings.documentOptions.includeChecklist;
     form.offerExtras.checked=settings.documentOptions.offerExtras;
     $('unitSettings').innerHTML=typeEntries.map(([type,label])=>`<details class="scope"><summary>${label}</summary><div class="fields two">
-      <div><label for="hourly-${type}">Per cleaner / hour ($)</label>${moneyInput('hourly-'+type,rules.hourlyRates[type])}</div>
-      <div><label for="area-${type}">Per square foot ($)</label><input type="number" id="area-${type}" name="area-${type}" value="${rules.areaRates[type]}" min="0" max="1000000" step="0.0001" placeholder="Set rate" inputmode="decimal"></div></div></details>`).join('');
-    $('minimumSettings').innerHTML=typeEntries.map(([type,label])=>`<div><label for="minimum-${type}">${label} ($)</label>${moneyInput('minimum-'+type,rules.minimums[type],'Use general')}</div>`).join('');
+      <div><label for="hourly-${type}">Per cleaner / hour</label>${moneyInput('hourly-'+type,rules.hourlyRates[type])}</div>
+      <div><label for="area-${type}">Per square foot</label>${ctx.priceInput(`id="area-${type}" name="area-${type}"`,rules.areaRates[type],'Set rate','0.0001')}</div></div></details>`).join('');
+    $('minimumSettings').innerHTML=typeEntries.map(([type,label])=>`<div><label for="minimum-${type}">${label}</label>${moneyInput('minimum-'+type,rules.minimums[type],'Use general')}</div>`).join('');
     $('cleaningSettings').innerHTML=typeEntries.map(([type,label])=>`<details class="scope"><summary>${label}</summary>
       <label class="setting-check"><input type="checkbox" name="enabled-${type}" ${settings.enabledTypes.includes(type)?'checked':''}> Offer this cleaning type</label>
       <label class="setting-check"><input type="checkbox" name="repeat-${type}" ${rules.recurring[type].enabled?'checked':''}> Offer recurring visits</label>
@@ -126,7 +126,7 @@ export function initQuoteSettings(ctx) {
     $('quoteRate').hidden=!hourly&&!area;
     $('unitQuoteFields').hidden=!hourly&&!area&&!settings.professionalMode;
     $('quoteMethodInputs').hidden=$('unitQuoteFields').hidden;
-    $('unitRateLabel').textContent=hourly?'Rate per cleaner / hour ($)':'Rate per square foot ($)';
+    $('unitRateLabel').textContent=hourly?'Rate per cleaner / hour':'Rate per square foot';
     $('unitRate').placeholder=draft.quoteRules?.[hourly?'hourlyRates':'areaRates']?.[draft.cleanType]||'Set rate';
   }
   return {settingsOpened,settingsValues,render};

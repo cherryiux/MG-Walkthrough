@@ -1,6 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,migrate,calculate,cents,normalizeSettings,makeDocument,normalizeRecords} from '../pricing.mjs';
+import {fresh,migrate,calculate,cents,normalizeSettings,makeDocument,normalizeRecords,extraRate} from '../pricing.mjs';
+
+test('oven condition rates preserve the earlier average and saved line prices',()=>{
+  const old=normalizeSettings({oven:'45'});
+  assert.equal(extraRate(old,'oven','average'),'45');
+  assert.equal(extraRate(old,'oven','light'),'');
+  assert.equal(extraRate(old,'oven','heavy'),'');
+  const quote={...fresh(),client:'Oven test',basePrice:'200',frequency:'two',extras:[
+    {id:'old-oven',name:'Inside oven',presetId:'oven',quantity:1,price:'45'}
+  ]};
+  const estimate=makeDocument(quote,old,'estimate','EST-OVEN','oven-estimate');
+  const updated=normalizeSettings({...old,extraPrices:{...old.extraPrices,oven:'55'},ovenConditionPrices:{light:'0',heavy:'85'}});
+  assert.deepEqual(['light','average','heavy'].map(condition=>extraRate(updated,'oven',condition)),['0','55','85']);
+  assert.equal(extraRate(updated,'fridge','average'),'60');
+  assert.equal(calculate(migrate(quote)).total,22500);
+  assert.equal(normalizeRecords([estimate])[0].calculation.total,22500);
+});
 
 test('frequency discounts apply only to cleaning, leaving fridge, windows and custom items at full price',()=>{
   const d={...fresh(),basePrice:'200',counts:{windows:2,blinds:3},windowPrice:'10',custom:[{id:'blinds',name:'Blinds',price:'5'}],extras:[{id:'fridge',name:'Inside fridge',quantity:1,price:'60',condition:'average'}]};

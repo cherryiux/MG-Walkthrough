@@ -1,7 +1,7 @@
-import {WINDOW_SERVICES,isWindowExtra} from './catalog.mjs?v=13';
-import {setWindowCounts} from './window-services.mjs?v=13';
-import {automaticBase,DEFAULT_ROOMS,normalizeRoomPricing} from './estimator.mjs?v=13';
-import {ROOMS,money,cents,quantity,roomDescriptions} from './pricing.mjs?v=13';
+import {WINDOW_SERVICES,isWindowExtra} from './catalog.mjs?v=14';
+import {setWindowCounts} from './window-services.mjs?v=14';
+import {automaticBase,DEFAULT_ROOMS,normalizeRoomPricing} from './estimator.mjs?v=14';
+import {ROOMS,money,cents,quantity,roomDescriptions} from './pricing.mjs?v=14';
 
 export function initQuoteTools(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
@@ -21,7 +21,7 @@ export function initQuoteTools(ctx){
  document.querySelector('.editor').insertAdjacentHTML('afterbegin','<p class="notice" id="legacyJobMode" hidden>This saved quote has no house-cleaning charge. <button type="button" class="text-button" data-action="restoreHouse">Add home cleaning</button></p>');
  let modeWasWindows=null;
  function rateFor(id){return Object.hasOwn(ctx.draft().windowRates,id)?ctx.draft().windowRates[id]:ctx.office().settings.extraPrices[id];}
- function controls(service,extra,index){const id=extra?.id,count=extra?quantity(extra.quantity):0,rate=extra?.price??rateFor(service.id),suffix=id||service.id,label=service.name+(index>0?' · saved rate '+(index+1):'');return `<div class="window-row"><button type="button" class="counter-label" data-action="windowCount" data-kind="${service.id}" ${id?`data-id="${e(id)}"`:''} data-delta="1">${e(label)}<small>Tap to add 1</small></button><div class="counter-controls"><button type="button" class="step" data-action="windowCount" data-kind="${service.id}" ${id?`data-id="${e(id)}"`:''} data-delta="-1" aria-label="Subtract one ${e(label)}" ${!count?'disabled':''}>−</button><span class="counter-number">${count}</span><button type="button" class="step plus" data-action="windowCount" data-kind="${service.id}" ${id?`data-id="${e(id)}"`:''} data-delta="1" aria-label="Add one ${e(label)}">+</button></div><div class="unit-price"><label for="window-rate-${e(suffix)}">$ each</label>${ctx.priceInput(`id="window-rate-${e(suffix)}" ${id?`data-extra="${e(id)}" data-prop="price"`:`data-window-rate="${service.id}"`}`,rate)}</div></div>`;}
+ function controls(service,extra,index){const id=extra?.id,count=extra?quantity(extra.quantity):0,rate=extra?.price??rateFor(service.id),suffix=id||service.id,label=service.name+(index>0?' · saved rate '+(index+1):'');return `<div class="window-row"><button type="button" class="counter-label" data-action="windowCount" data-kind="${service.id}" ${id?`data-id="${e(id)}"`:''} data-delta="1">${e(label)}<small>Tap to add 1</small></button><div class="counter-controls"><button type="button" class="step" data-action="windowCount" data-kind="${service.id}" ${id?`data-id="${e(id)}"`:''} data-delta="-1" aria-label="Subtract one ${e(label)}" ${!count?'disabled':''}>−</button><span class="counter-number">${count}</span><button type="button" class="step plus" data-action="windowCount" data-kind="${service.id}" ${id?`data-id="${e(id)}"`:''} data-delta="1" aria-label="Add one ${e(label)}">+</button></div><div class="unit-price"><label for="window-rate-${e(suffix)}">Price each</label>${ctx.priceInput(`id="window-rate-${e(suffix)}" ${id?`data-extra="${e(id)}" data-prop="price"`:`data-window-rate="${service.id}"`}`,rate)}</div></div>`;}
  function renderWindows(){const d=ctx.draft();$('windowRows').innerHTML=WINDOW_SERVICES.map(service=>{const entries=d.extras.filter(x=>x.presetId===service.id);return entries.length?entries.map((extra,index)=>controls(service,extra,index)).join(''):ctx.office().settings.hiddenExtras.includes(service.id)?'':controls(service,null,0);}).join('');
   for(const input of document.querySelectorAll('[data-bulk-service]')){
    const hidden=ctx.office().settings.hiddenExtras.includes(input.dataset.bulkService);
@@ -57,10 +57,11 @@ export function initQuoteTools(ctx){
  return {
   render(){renderWindows();renderSummary();},renderSummary,
   settingsOpened(){const m=ctx.office().settings.roomPricing;
-   $('roomRateFields').innerHTML=Object.entries({setup:'One-time setup',...ROOMS}).map(([key,label])=>`<div><label for="room-${key}">${label} ($)</label>${ctx.priceInput(`id="room-${key}" name="room-${key}"`,m[key])}</div>`).join('');
+   $('roomRateFields').innerHTML=Object.entries({setup:'Base charge per visit',...ROOMS}).map(([key,label])=>`<div><label for="room-${key}">${label}</label>${ctx.priceInput(`id="room-${key}" name="room-${key}"${key==='setup'?' aria-describedby="setupExplanation"':''}`,m[key])}${key==='setup'?'<p class="hint" id="setupExplanation">The room estimate starts with this amount once per visit, then adds the selected room prices. For example, $50 base + one $25 bedroom gives $75 before any multipliers, discounts, or minimums. Set it to 0 to skip the base charge.</p>':''}</div>`).join('');
    $('serviceFactorFields').innerHTML=Object.entries({standard:'Standard',deep:'Deep',move:'Move in/out',construction:'Post-build'}).map(([key,label])=>`<div><label for="factor-${key}">${label}</label><input id="factor-${key}" name="factor-${key}" type="number" min="0.1" max="10" step="0.01" value="${e(m.multipliers[key])}" placeholder="Set multiplier"></div>`).join('');
    $('conditionFactorFields').innerHTML=Object.entries({light:'Light',average:'Average',heavy:'Heavy'}).map(([key,label])=>`<div><label for="condition-factor-${key}">${label}</label><input id="condition-factor-${key}" name="condition-factor-${key}" type="number" min="0.1" max="10" step="0.01" value="${e(m.condition[key])}"></div>`).join('');$('room-round').value=m.roundTo;
-   $('windowDefault').closest('div').hidden=!quantity(ctx.draft().counts.windows);$('windowDefault').previousElementSibling.textContent='Previous window tally ($ each)';
+   $('windowDefault').closest('.fields').hidden=!quantity(ctx.draft().counts.windows);
+   $('windowDefault').labels[0].textContent='Previous window tally · price each';
   },
   settingsValues(fd){const m={multipliers:{},condition:{}};for(const key of ['setup',...Object.keys(DEFAULT_ROOMS)])m[key]=String(fd.get('room-'+key)||'0');for(const key of ['standard','deep','move','construction'])m.multipliers[key]=String(fd.get('factor-'+key)||'');for(const key of ['light','average','heavy'])m.condition[key]=String(fd.get('condition-factor-'+key)||'1');m.roundTo=fd.get('room-round');return normalizeRoomPricing(m);}
  };

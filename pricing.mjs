@@ -1,13 +1,19 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,extraCatalog} from './catalog.mjs?v=13';
-import {DEFAULT_ROOMS,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=13';
-import {normalizeRoomShortcuts,normalizeRoomPriceChoices} from './room-options.mjs?v=13';
-import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions} from './quote-rules.mjs?v=13';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,extraCatalog} from './catalog.mjs?v=14';
+import {DEFAULT_ROOMS,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=14';
+import {normalizeRoomShortcuts,normalizeRoomPriceChoices} from './room-options.mjs?v=14';
+import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions} from './quote-rules.mjs?v=14';
 export {CLEANING_TYPES as TYPES,FREQUENCIES};
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 const TYPES = CLEANING_TYPES;
 export const ROOMS = {bedrooms:'Bedrooms',bathrooms:'Bathrooms',halfBaths:'Half baths',kitchens:'Kitchens',living:'Living rooms',dining:'Dining rooms'};
 export const CONDITIONS = {light:'Light',average:'Average',heavy:'Heavy'};
+export function hasApplianceRates(id){return id==='fridge'||id==='oven';}
+export function extraRate(settings,id,condition='average'){
+  if(id==='fridge')return settings.fridge?.[condition]??'';
+  if(id==='oven'&&condition!=='average')return settings.ovenConditionPrices?.[condition]??'';
+  return settings.extraPrices[id]??'';
+}
 export const ROUNDING={nearest10:'Nearest $10',none:'Exact amount',down10:'Round down to $10',up10:'Round up to $10'};
 export function roundedTotal(value,mode){return mode==='nearest10'?Math.round(value/1000)*1000:mode==='down10'?Math.floor(value/1000)*1000:mode==='up10'?Math.ceil(value/1000)*1000:value;}
 export const clone = value => JSON.parse(JSON.stringify(value));
@@ -86,6 +92,10 @@ export function normalizeSettings(raw) {
   defaults.professionalMode=s.professionalMode===true;
   defaults.documentOptions=documentOptions(s.documentOptions);
   for(const k of Object.keys(CONDITIONS)) if(s.fridge && Object.hasOwn(s.fridge,k)) defaults.fridge[k]=cents(s.fridge[k])===null?'':String(s.fridge[k]);
+  defaults.ovenConditionPrices=Object.fromEntries(['light','heavy'].map(condition=>{
+    const rate=s.ovenConditionPrices?.[condition];
+    return [condition,cents(rate)===null?'':String(rate)];
+  }));
   for(const k of ['oven','window']) defaults[k]=cents(s[k])===null?'':String(s[k]);
   for(const key of Object.keys(defaults.extraPrices))if(s.extraPrices&&Object.hasOwn(s.extraPrices,key))defaults.extraPrices[key]=cents(s.extraPrices[key])===null?'':String(s.extraPrices[key]);
   if(!s.extraPrices||!Object.hasOwn(s.extraPrices,'bedMaking'))defaults.extraPrices.bedMaking=cents(s.bedPolicy?.extraPrice)===null?'':String(s.bedPolicy.extraPrice);

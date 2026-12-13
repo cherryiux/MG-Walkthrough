@@ -1,5 +1,5 @@
-import {ROUNDING,TYPES,FREQUENCIES,ROOMS,calculate,money,roomDescriptions,bedPolicyText} from './pricing.mjs?v=13';
-import {orderedExtras,isWindowExtra,normalizeExtraOrder} from './catalog.mjs?v=13';
+import {ROUNDING,TYPES,FREQUENCIES,ROOMS,calculate,money,roomDescriptions,bedPolicyText} from './pricing.mjs?v=14';
+import {orderedExtras,isWindowExtra,normalizeExtraOrder} from './catalog.mjs?v=14';
 
 export function initWorkspaceUI(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
@@ -18,12 +18,13 @@ export function initWorkspaceUI(ctx){
  $('drawerRecords').append(clients,saved);$('drawerMarket').append(market);
  for(const b of [clients,saved,market])b.addEventListener('click',()=>$('settingsDrawer').close());
  const page=$('settingsPage'),form=$('settingsForm');
- const body=form.querySelector('.dialog-body'),business=$('businessName').parentElement.parentElement,base=$('baseSettings'),fridge=$('fridgeSettings'),oven=fridge.nextElementSibling,extra=$('extraPresetSettings'),room=$('roomRateFields'),service=$('serviceFactorFields'),condition=$('conditionFactorFields'),baseRound=$('room-round');
+ const body=form.querySelector('.dialog-body'),business=$('businessName').parentElement.parentElement,base=$('baseSettings'),fridge=$('fridgeSettings'),oven=$('ovenSettings'),legacyWindow=$('windowDefault').closest('.fields'),extra=$('extraPresetSettings'),room=$('roomRateFields'),service=$('serviceFactorFields'),condition=$('conditionFactorFields'),baseRound=$('room-round');
  const options=Object.entries(ROUNDING).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
  page.insertAdjacentHTML('afterbegin',`
   <header class="settings-page-header"><div class="settings-page-bar">
-   <button type="button" class="btn outline" id="leaveSettings">← Walkthrough</button>
+   <button type="button" class="btn outline" id="settingsCategories" hidden>← All settings</button>
    <h1 id="settingsTitle" tabindex="-1">Settings</h1>
+   <button type="button" class="btn outline" id="leaveSettings">Walkthrough</button>
   </div></header>`);
  body.innerHTML=`<div class="settings-layout">
   <nav id="settingsIndex" aria-label="Settings categories">
@@ -32,7 +33,6 @@ export function initWorkspaceUI(ctx){
    </section>`).join('')}
   </nav>
   <div id="settingsContent" hidden>
-   <button type="button" class="text-button" id="settingsCategories">← All settings</button>
    ${Object.entries(titles).map(([key,title])=>`<section class="settings-section" data-settings-section="${key}" hidden><h2 tabindex="-1">${title}</h2></section>`).join('')}
   </div>
  </div>`;
@@ -41,7 +41,11 @@ export function initWorkspaceUI(ctx){
  const section=key=>body.querySelector(`[data-settings-section="${key}"]`);
  section('business').append(business);
  section('house').insertAdjacentHTML('beforeend','<p class="hint">Editable room weights calibrated to the saved 93612 references. These are starting assumptions for your business. Only selected rooms are priced.</p>');section('house').append(room);section('house').insertAdjacentHTML('beforeend','<label for="room-round">Calculated base rounding</label>');section('house').append(baseRound);section('house').insertAdjacentHTML('beforeend','<h3>Reference home prices · optional</h3><p class="hint">3 bedrooms, 2 bathrooms, 1 kitchen, and 1 living/dining area. Leave blank to use the room model.</p>');section('house').append(base);
- section('extras').insertAdjacentHTML('beforeend','<h3>Inside fridge</h3><p class="hint">Per appliance. Average defaults to $60; light and heavy are yours to set.</p>');section('extras').append(fridge,oven,extra);
+ const applianceSection=section('extras');
+ applianceSection.insertAdjacentHTML('beforeend','<p class="hint">Set a price per appliance for each condition. Leave a price blank to quote it on the walkthrough.</p><h3>Inside fridge</h3>');
+ applianceSection.append(fridge);
+ applianceSection.insertAdjacentHTML('beforeend','<h3>Inside oven</h3>');
+ applianceSection.append(oven,legacyWindow,extra);
  section('multipliers').insertAdjacentHTML('beforeend','<p class="hint">Multiply the room-based cleaning price by service type and home condition. Extras keep their own prices.</p><h3>Service type</h3>');section('multipliers').append(service);section('multipliers').insertAdjacentHTML('beforeend','<h3>Home condition</h3>');section('multipliers').append(condition);
  section('rounding').insertAdjacentHTML('beforeend',`<label for="defaultRounding">Default for new walkthroughs</label><select id="defaultRounding" name="roundingMode">${options}</select><p class="hint">Rounding applies after the cleaning discount and extras. Change rounding for the current quote in Price details.</p>`);
  section('order').insertAdjacentHTML('beforeend','<p class="hint">Move presets up or down to set their order in the extras row.</p><div id="extraOrderList"></div>');
@@ -51,6 +55,7 @@ export function initWorkspaceUI(ctx){
  function showSection(key){
   const selected=Object.hasOwn(titles,key)?key:null;
   $('settingsContent').hidden=!selected;
+  $('settingsCategories').hidden=!selected;
   page.classList.toggle('section-open',Boolean(selected));
   body.querySelectorAll('[data-settings-section]').forEach(s=>s.hidden=s.dataset.settingsSection!==selected);
   $('settingsIndex').querySelectorAll('button').forEach(button=>{

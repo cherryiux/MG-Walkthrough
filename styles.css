@@ -134,7 +134,8 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 .settings-nav-group button small {color: var(--muted); margin-top: 4px; line-height: 1.4; font-size: 11px;}
 .settings-section {padding: 22px;}
 .settings-section > h2 {margin: 0 0 18px; font-size: 19px;}
-#settingsCategories {display: none;}
+#settingsCategories {white-space: nowrap;}
+#leaveSettings {margin-left: auto;}
 .settings-page-footer {
   position: sticky;
   bottom: 0;
@@ -149,13 +150,53 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 }
 #settingsStatus {font-size: 13px; color: var(--green);}
 @media (max-width: 760px) {
-  .settings-page-bar {gap: 14px; padding: 14px 16px;}
+  .settings-page-bar {gap: 10px; padding: 8px 12px;}
   .settings-page-bar h1 {font-size: 24px;}
+  .settings-page-bar .btn {padding: 8px 10px;}
   .settings-page #settingsForm > .dialog-body {padding: 16px 14px 30px;}
   #settingsIndex, .settings-page.section-open .settings-layout {grid-template-columns: minmax(0,1fr);}
   .section-open #settingsIndex {display: none;}
   .settings-section {padding: 16px;}
-  #settingsCategories {display: inline-flex; margin: 0 0 12px;}
   .settings-page-footer {padding-inline: 16px;}
 }
 @media print {.settings-page {display: none !important;}}
+
+/* Keep the currency marker inside the field while storing a numeric value. */
+.money-field > span {
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: 13px;
+}
+.money-field > input {padding-left: 26px;}
+.unit-price .money-field > span {left: 7px; font-size: 11px;}
+.unit-price .money-field > input {padding-left: 19px;}
+#roomRateFields > :first-child {grid-column: 1 / -1;}
+#roomRateFields > :first-child .money-field {max-width: 180px;}
+#setupExplanation {max-width: 58ch;}
+
+/* Put the client search near the header and start the room controls sooner. */
+#app .header-inner {padding-block: 8px;}
+#app .workspace {padding-top: 10px;}
+#app .client-card {
+  padding: 0;
+  margin-bottom: 10px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+#app .client-row input {min-height: 44px; padding-block: 9px;}
+#houseCleaningCard > .section-title {margin-bottom: 6px;}
+@media (max-width: 720px) {
+  #app .header-inner {padding-block: 4px;}
+  #app .workspace {padding-top: 7px;}
+  #app .client-card {margin-bottom: 7px;}
+  #houseCleaningCard {padding-top: 9px;}
+  #houseCleaningCard > .section-title {margin-bottom: 4px;}
+}
+@media (max-width: 360px) {
+  .settings-page-bar {gap: 7px; padding-inline: 9px;}
+  .settings-page-bar h1 {font-size: 21px;}
+  .settings-page-bar .btn {padding-inline: 8px;}
+}
