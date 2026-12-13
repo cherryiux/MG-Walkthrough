@@ -1,6 +1,6 @@
-import {TYPES,money,bedPolicyText} from './pricing.mjs?v=12';
-import {parseChecklist} from './catalog.mjs?v=12';
-import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE} from './customer-documents.mjs?v=12';
+import {TYPES,money,bedPolicyText} from './pricing.mjs?v=13';
+import {parseChecklist} from './catalog.mjs?v=13';
+import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE} from './customer-documents.mjs?v=13';
 
 let fonts=null,loading=null;
 const pdfUrls=new WeakMap();
@@ -18,7 +18,7 @@ function writer(business,title,number=''){
  if(!fonts)throw new Error('PDF preparation is still finishing. Try again in a moment.');
  const doc=new globalThis.jspdf.jsPDF({unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true});
  doc.addFileToVFS('Lato-Regular.ttf',fonts[0]);doc.addFont('Lato-Regular.ttf','Lato','normal');doc.addFileToVFS('Lato-Bold.ttf',fonts[1]);doc.addFont('Lato-Bold.ttf','Lato','bold');
- doc.setProperties({title:title+(number?' '+number:''),author:business.businessName||'MG Cleaners',creator:'MG Est'});
+ doc.setProperties({title:title+(number?' '+number:''),author:business.businessName||'MG Cleaners',creator:'MG Cleaners'});
  const height=297,left=20,right=190,ink=[16,44,29],muted=[100,114,103];let y=22,activeSection='';
  function style(size=10,bold=false,color=ink){doc.setFont('Lato',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);}
  function header(continued=false){
@@ -36,7 +36,7 @@ function writer(business,title,number=''){
  function section(title){ensure(16,false);activeSection=title;y+=3;paragraph(title,{size:11,bold:true,gap:3});}
  function bullet(text){style(10);const lines=doc.splitTextToSize(String(text),165);ensure(Math.min(lines.length*4.6+1,35));for(let i=0;i<lines.length;i++){ensure(4.6);style(10);if(i===0)doc.text('-',left,y);doc.text(lines[i],left+5,y);y+=4.6;}y+=.8;}
  function total(label,amount){ensure(26);y+=3;doc.setFillColor(241,245,238);doc.roundedRect(left,y-3,170,19,2,2,'F');style(11,true);doc.text(label,left+6,y+8);style(16,true);doc.text(money(amount),right-6,y+8,{align:'right'});y+=25;}
- function finish(filename){const count=doc.getNumberOfPages();for(let page=1;page<=count;page++){doc.setPage(page);doc.setDrawColor(225,231,221);doc.line(left,height-18,right,height-18);style(8,false,muted);doc.text('MG Est · '+title,left,height-12);doc.text(`${page} / ${count}`,right,height-12,{align:'right'});}return new File([doc.output('arraybuffer')],filename,{type:'application/pdf'});}
+ function finish(filename){const count=doc.getNumberOfPages();for(let page=1;page<=count;page++){doc.setPage(page);doc.setDrawColor(225,231,221);doc.line(left,height-18,right,height-18);style(8,false,muted);doc.text('MG Cleaners · '+title,left,height-12);doc.text(`${page} / ${count}`,right,height-12,{align:'right'});}return new File([doc.output('arraybuffer')],filename,{type:'application/pdf'});}
  header();return {paragraph,section,bullet,total,finish};
 }
 const filename=value=>(String(value).normalize('NFKD').replace(/[^a-z0-9_-]+/gi,'_').replace(/^_+|_+$/g,'').slice(0,100)||'MG_Cleaners');

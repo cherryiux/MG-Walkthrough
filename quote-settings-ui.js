@@ -1,6 +1,6 @@
-import {PRICING_METHODS,VISIBILITY,FREQUENCIES} from './quote-rules.mjs?v=12';
-import {TYPES} from './pricing.mjs?v=12';
-import {EXTRA_PRESETS} from './catalog.mjs?v=12';
+import {PRICING_METHODS,VISIBILITY,FREQUENCIES} from './quote-rules.mjs?v=13';
+import {TYPES} from './pricing.mjs?v=13';
+import {EXTRA_PRESETS} from './catalog.mjs?v=13';
 
 export function initQuoteSettings(ctx) {
   const $ = id => document.getElementById(id);
@@ -10,7 +10,8 @@ export function initQuoteSettings(ctx) {
   section('methods').insertAdjacentHTML('beforeend',`
     <label for="defaultPricingMethod">Method for new walkthroughs</label>
     <select id="defaultPricingMethod" name="pricingMethod">${choices(PRICING_METHODS)}</select>
-    <p class="hint">Each walkthrough keeps its pricing rules. Change the method for an individual job in the Cleaning section.</p>
+    <label class="setting-check"><input type="checkbox" name="applyPricingMethod"> Also apply this method and its rates to the open walkthrough</label>
+    <p class="hint">Applying to the open walkthrough switches it to automatic pricing.</p>
     <label class="setting-check"><input type="checkbox" name="professionalMode"> Professional mode</label>
     <p class="hint">Show square footage even when you price by room or by the hour.</p>
     <h3>Rates by cleaning type</h3>
@@ -35,9 +36,7 @@ export function initQuoteSettings(ctx) {
     <div class="add-row"><input id="newExtraPreset" aria-label="New extra preset name" maxlength="100" placeholder="e.g. Clean blinds">
     <button type="button" class="btn secondary" id="addExtraPreset">Add preset</button></div>`);
   $('basePrice').closest('.pricing-fields').insertAdjacentHTML('beforebegin',`
-    <div class="quote-method">
-      <label for="pricingMethod">Pricing method</label>
-      <select id="pricingMethod" data-field="pricingMethod">${choices(PRICING_METHODS)}</select>
+    <div class="quote-method" id="quoteMethodInputs" hidden>
       <div class="fields three" id="unitQuoteFields">
         <div id="quoteHours"><label for="hours">Estimated hours</label><input type="number" id="hours" data-field="hours" min="0.01" max="10000" step="0.01" inputmode="decimal"></div>
         <div id="quoteTeam"><label for="teamSize">Cleaners</label><input type="number" id="teamSize" data-field="teamSize" min="1" max="100" step="1" inputmode="numeric"></div>
@@ -78,6 +77,7 @@ export function initQuoteSettings(ctx) {
   function settingsOpened(settings) {
     const form=$('settingsForm').elements, rules=settings.quoteDefaults;
     form.pricingMethod.value=rules.method;
+    form.applyPricingMethod.checked=false;
     form.professionalMode.checked=settings.professionalMode;
     form.minimum.value=rules.minimum;
     form.docVisibility.value=settings.documentOptions.visibility;
@@ -125,6 +125,7 @@ export function initQuoteSettings(ctx) {
     $('quoteArea').hidden=!area&&!settings.professionalMode;
     $('quoteRate').hidden=!hourly&&!area;
     $('unitQuoteFields').hidden=!hourly&&!area&&!settings.professionalMode;
+    $('quoteMethodInputs').hidden=$('unitQuoteFields').hidden;
     $('unitRateLabel').textContent=hourly?'Rate per cleaner / hour ($)':'Rate per square foot ($)';
     $('unitRate').placeholder=draft.quoteRules?.[hourly?'hourlyRates':'areaRates']?.[draft.cleanType]||'Set rate';
   }

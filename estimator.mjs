@@ -1,4 +1,4 @@
-// MG Est's editable model, calibrated to saved 93612 provider examples.
+// MG Cleaners's editable model, calibrated to saved 93612 provider examples.
 // Standard reference: midpoint of New Star's $234–239 and Scrubhub's $280,
 // rounded to $260. Per-room weights and condition factors are our assumptions,
 // not published competitor per-room rates. A reference home is 3 bed / 2 bath,

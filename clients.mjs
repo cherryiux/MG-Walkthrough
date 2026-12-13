@@ -1,6 +1,6 @@
-import {migrate,normalizeSettings,normalizeRecords,clone,today} from './pricing.mjs?v=12';
-import {normalizeEstimateDrafts} from './estimate-drafts.mjs?v=12';
-import {captureQuoteRules} from './quote-rules.mjs?v=12';
+import {migrate,normalizeSettings,normalizeRecords,clone,today} from './pricing.mjs?v=13';
+import {normalizeEstimateDrafts} from './estimate-drafts.mjs?v=13';
+import {captureQuoteRules} from './quote-rules.mjs?v=13';
 export const searchKey=value=>String(value||'').normalize('NFKC').trim().toLocaleLowerCase();
 export function normalizeClients(raw){
  if(!Array.isArray(raw))throw new Error('The client list is invalid.');

@@ -1,6 +1,6 @@
-import {TYPES,FREQUENCIES,CONDITIONS,money,roomDescriptions,bedPolicyText,quantity} from './pricing.mjs?v=12';
-import {parseChecklist,SERVICE_CHECKLISTS} from './catalog.mjs?v=12';
-import {documentOptions} from './quote-rules.mjs?v=12';
+import {TYPES,FREQUENCIES,CONDITIONS,money,roomDescriptions,bedPolicyText,quantity} from './pricing.mjs?v=13';
+import {parseChecklist,SERVICE_CHECKLISTS} from './catalog.mjs?v=13';
+import {documentOptions} from './quote-rules.mjs?v=13';
 
 const factoryOptional=SERVICE_CHECKLISTS.standard.groups.find(g=>g.title.startsWith('NOT INCLUDED'));
 const agreedScope=text=>parseChecklist(text).filter(g=>g.title!==factoryOptional.title||g.items.join('\n')!==factoryOptional.items.join('\n'));

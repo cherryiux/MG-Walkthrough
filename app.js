@@ -1,17 +1,17 @@
-import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords,roomDescriptions,bedPolicyText,offeredExtras} from './pricing.mjs?v=12';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,normalizeExtraOrder} from './catalog.mjs?v=12';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=12';
-import {initQuoteTools} from './quote-tools.js?v=12';
-import {normalizeOffice} from './clients.mjs?v=12';
-import {initFeatures} from './features.js?v=12';
-import {initWorkspaceUI} from './workspace-ui.js?v=12';
-import {customerDocumentMarkup,customerDocumentText} from './customer-documents.mjs?v=12';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument} from './pdf-export.js?v=12';
-import {initServiceOptions} from './service-options.js?v=12';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=12';
-import {moveBedChargeToExtras} from './legacy-beds.mjs?v=12';
-import {availableFrequencies,captureQuoteRules,discountPercent} from './quote-rules.mjs?v=12';
-import {initQuoteSettings} from './quote-settings-ui.js?v=12';
+import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords,roomDescriptions,bedPolicyText,offeredExtras} from './pricing.mjs?v=13';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,normalizeExtraOrder} from './catalog.mjs?v=13';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=13';
+import {initQuoteTools} from './quote-tools.js?v=13';
+import {normalizeOffice} from './clients.mjs?v=13';
+import {initFeatures} from './features.js?v=13';
+import {initWorkspaceUI} from './workspace-ui.js?v=13';
+import {customerDocumentMarkup,customerDocumentText} from './customer-documents.mjs?v=13';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument} from './pdf-export.js?v=13';
+import {initServiceOptions} from './service-options.js?v=13';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=13';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=13';
+import {availableFrequencies,captureQuoteRules,discountPercent} from './quote-rules.mjs?v=13';
+import {initQuoteSettings} from './quote-settings-ui.js?v=13';
 let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
@@ -22,7 +22,7 @@ const field=(id,label,type='text',placeholder='')=>`<div><label for="${id}">${la
 const section=(n,title,content,aside='',className='')=>`<section class="card ${className}"><div class="section-title"><h2>${title}</h2>${aside}</div>${content}</section>`;
 
 $('app').innerHTML=`
-<header class="masthead"><div class="header-inner"><a class="brand" href="./" aria-label="MG Cleaners home"><img class="brand-logo" src="assets/hummingbird.svg" width="54" height="42" alt=""><span>MG EST<small>MG CLEANERS</small></span></a><nav aria-label="Tools"><button type="button" class="nav-button" data-action="records">Saved <span id="recordCount">0</span></button><button type="button" class="nav-button" data-action="settings">Settings</button></nav></div></header>
+<header class="masthead"><div class="header-inner"><a class="brand" href="./" aria-label="MG Cleaners home"><img class="brand-logo" src="assets/hummingbird.svg" width="54" height="42" alt=""><span>MG CLEANERS</span></a><nav aria-label="Tools"><button type="button" class="nav-button" data-action="records">Saved <span id="recordCount">0</span></button><button type="button" class="nav-button" data-action="settings" aria-haspopup="dialog">Menu</button></nav></div></header>
 <main class="workspace"><div class="page-title"><h1>Walkthrough</h1><button class="btn outline" data-action="new" type="button">+ New</button></div><div id="storageWarning" class="notice" role="alert" hidden></div><div id="updateNotice" class="notice" hidden>An update is ready. <button type="button" class="text-button" data-action="refreshApp">Refresh app</button></div><div class="layout"><div class="editor">
 ${section('01','Client',`<div class="client-row"><label for="client" class="sr-only">Client name</label><input id="client" data-field="client" autocomplete="off" placeholder="Client name"><button type="button" class="btn outline" data-action="clientDetails" aria-haspopup="dialog">Details <span aria-hidden="true">›</span></button></div>`,'','client-card')}
 ${section('02','Cleaning',`<div id="cleanTypes" class="choice-grid" role="group" aria-label="Type of cleaning"></div><div class="fields two pricing-fields"><div><label for="condition">Home condition</label><select id="condition" data-field="condition"><option value="light">Light upkeep</option><option value="average">Average</option><option value="heavy">Heavy / extra attention</option></select></div><div><label for="basePrice">Main cleaning ($)</label><div class="money-field"><span>$</span>${priceInput('id="basePrice" data-field="basePrice"','','Your quote')}</div></div></div><details class="scope"><summary>Rooms & included services</summary><p class="hint">Room counts describe the job. Set your cleaning price after inspecting the home.</p><div id="rooms" class="room-grid"></div><label for="scopeText">Included services</label><textarea id="scopeText" data-field="scopeText" placeholder="Add included services, one per line."></textarea></details><h3 class="label-heading">Frequency</h3><div id="frequencies" class="frequency-grid" role="group" aria-label="Cleaning frequency"></div><p class="hint discount-hint">Discounts on cleaning only. Extras stay full price.</p>`)}
@@ -32,10 +32,12 @@ ${section('03','Extras',`<div id="extraPresets" class="extra-shortcuts" aria-lab
 <aside class="quote-column" aria-label="Estimate summary"><section class="quote-card" id="quoteSummary"><p class="eyebrow">YOUR WALKTHROUGH, ADDED UP</p><div class="quote-heading"><h2>At a glance</h2><span id="frequencyBadge" class="quote-pill"></span></div><p class="quote-total" id="quoteTotal">—</p><p class="quote-caption">per cleaning visit</p><div class="quote-lines" id="quoteLines"></div><p class="quote-warning" id="priceWarning"></p><div id="frequencyComparison" class="comparison"></div><div class="quote-actions"><button class="btn cream" type="button" data-action="estimate">Create estimate <span aria-hidden="true">↗</span></button><button class="btn ghost" type="button" data-action="invoice">Create invoice</button><button class="text-button light" type="button" data-action="walkthrough">Save walkthrough notes</button></div></section><p class="summary-note">Clear pricing. A personal touch.<br>Made for MG Cleaners.</p></aside></div></main>
 <div class="mobile-bar"><button type="button" class="mobile-total-button" data-action="priceDetails" aria-haspopup="dialog"><span><small>TOTAL PER VISIT</small><strong id="mobileTotal">—</strong></span><span class="mobile-price-details">Price details ›</span></button><div class="mobile-actions"><button type="button" class="btn cream" data-action="estimate">Estimate ↗</button><button type="button" class="btn ghost" data-action="invoice">Invoice</button></div></div>`;
 
+$('app').insertAdjacentHTML('afterend',`<main id="settingsPage" class="settings-page" aria-labelledby="settingsTitle" hidden><form id="settingsForm"><div class="dialog-body"><p class="hint">Defaults are starting points. Every job price is adjustable. Room pricing updates an automatic quote. Fixed client quotes and saved documents keep their agreed prices.</p><h3>Your business</h3><div class="fields"><div><label for="businessName">Business name</label><input id="businessName" name="businessName" required maxlength="200"></div><div><label for="businessContact">Contact details on documents</label><textarea id="businessContact" name="contact" placeholder="Phone, email, business address"></textarea></div><div><label for="defaultPayment">Default payment instructions</label><textarea id="defaultPayment" name="paymentNotes"></textarea></div></div><h3>Optional cleaning starting prices</h3><p class="hint">Leave blank to quote each home after inspecting it.</p><div class="fields two" id="baseSettings"></div><h3>Inside fridge · condition pricing</h3><p class="hint">Your average price starts at $60. Set light and heavy prices if useful, or enter a custom price on each job.</p><div class="fields three" id="fridgeSettings"></div><div class="fields two"><div><label for="ovenDefault">Inside oven ($)</label>${priceInput('name="oven" id="ovenDefault"','','Quote per job')}</div><div><label for="windowDefault">Per window ($)</label>${priceInput('name="window" id="windowDefault"','','Quote per job')}</div></div></div><div class="dialog-footer"><button type="submit" class="btn">Save settings</button></div></form></main>`);
+
 $('dialogs').innerHTML=`
 <dialog id="clientDialog" class="wide-dialog"><div class="dialog-heading"><h2>Client details</h2><button type="button" class="close" data-close aria-label="Close client details">×</button></div><div class="dialog-body"><div class="fields"><div class="fields two">${field('visitDate','Estimate date','date')}${field('serviceDate','Cleaning date <span>optional</span>','date')}</div>${field('phone','Phone or email <span>optional</span>','text','Contact details')}${field('address','Service address <span>optional</span>','text','Street address')}</div></div><div class="dialog-footer"><button type="button" class="btn" data-close>Done</button></div></dialog>
 <dialog id="priceDetailsDialog" class="wide-dialog"><div class="dialog-heading"><h2>Price details</h2><button type="button" class="close" data-close aria-label="Close price details">×</button></div><div class="dialog-body price-details-body"><div id="mobileBreakdown"></div><p id="mobilePriceWarning" class="hint"></p><div id="mobileComparison"></div><div class="button-row"><button type="button" class="btn" data-action="estimate">Create estimate</button><button type="button" class="btn outline" data-action="invoice">Create invoice</button><button type="button" class="text-button" data-action="walkthrough">Save walkthrough notes</button></div></div></dialog>
-<dialog id="settingsDialog" class="wide-dialog"><div class="dialog-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h2>Business & pricing</h2></div><button type="button" class="close" data-close aria-label="Close settings">×</button></div><form id="settingsForm"><div class="dialog-body"><p class="hint">Defaults are starting points. Every job price is adjustable. Room pricing updates an automatic quote. Fixed client quotes and saved documents keep their agreed prices.</p><h3>Your business</h3><div class="fields"><div><label for="businessName">Business name</label><input id="businessName" name="businessName" required maxlength="200"></div><div><label for="businessContact">Contact details on documents</label><textarea id="businessContact" name="contact" placeholder="Phone, email, business address"></textarea></div><div><label for="defaultPayment">Default payment instructions</label><textarea id="defaultPayment" name="paymentNotes"></textarea></div></div><h3>Optional cleaning starting prices</h3><p class="hint">Leave blank to quote each home after inspecting it.</p><div class="fields two" id="baseSettings"></div><h3>Inside fridge · condition pricing</h3><p class="hint">Your average price starts at $60. Set light and heavy prices if useful, or enter a custom price on each job.</p><div class="fields three" id="fridgeSettings"></div><div class="fields two"><div><label for="ovenDefault">Inside oven ($)</label>${priceInput('name="oven" id="ovenDefault"','','Quote per job')}</div><div><label for="windowDefault">Per window ($)</label>${priceInput('name="window" id="windowDefault"','','Quote per job')}</div></div><h3>Reusable service checklists</h3><p class="hint">Add your included services, one per line. New walkthroughs copy the checklist for their cleaning type.</p><div id="checklistSettings" class="fields"></div></div><div class="dialog-footer"><button type="submit" class="btn">Save settings</button></div></form></dialog>
+
 <dialog id="recordsDialog" class="wide-dialog"><div class="dialog-heading"><div><p class="eyebrow">ON THIS DEVICE</p><h2>Saved estimates & invoices</h2></div><button type="button" class="close" data-close aria-label="Close saved documents">×</button></div><div class="dialog-body"><p class="hint">Saved documents keep their original prices and business details. Client data is not uploaded to GitHub.</p><label for="recordSearch">Find a document</label><input id="recordSearch" type="search" placeholder="Client name or document number"><div id="recordList"></div><div class="backup-tools"><h3>Keep a copy</h3><p class="hint">A backup includes the walkthrough, named estimate drafts, settings, clients, and saved documents. Store it somewhere private; this file is not encrypted.</p><div class="button-row"><button type="button" class="btn secondary" data-action="backup">Export backup</button><button type="button" class="btn outline" data-action="import">Restore backup</button></div><input id="backupFile" type="file" accept="application/json,.json" hidden></div></div></dialog>
 <dialog id="documentDialog" class="document-dialog"><div class="dialog-heading"><h2 id="documentTitle">Document</h2><button type="button" class="close" data-close aria-label="Close document">×</button></div><div class="document-tools"><button class="btn" type="button" data-action="saveDocumentPdf" data-pdf>Save PDF</button><button class="btn secondary" type="button" data-action="shareDocumentPdf" data-pdf>Share PDF</button><button class="btn outline" type="button" data-action="print">Print</button><button class="btn secondary" type="button" data-action="share">Share text</button><button class="btn outline" type="button" data-action="downloadDocument">Download HTML</button><button class="text-button" type="button" data-action="convert" id="convertButton" hidden>Use for an invoice ↗</button><p class="hint">Save PDF creates a file directly. Share PDF opens supported sharing options. Print opens a separate print view; if the browser blocks it, use Save PDF.</p><p id="documentStatus" role="status" aria-live="polite"></p></div><article id="documentPreview" class="document-paper"></article></dialog>`;
 
@@ -118,12 +120,11 @@ function render(){
   renderCounters();renderExtras();renderSummary();featureUI?.render();quoteUI?.render();
 }
 
-function showSettings(section='business'){
+function showSettings(section){
   const s=office.settings, form=$('settingsForm');form.elements.businessName.value=s.businessName;form.elements.contact.value=s.contact;form.elements.paymentNotes.value=s.paymentNotes;form.elements.oven.value=s.oven;form.elements.window.value=s.window;
   $('baseSettings').innerHTML=Object.entries(TYPES).map(([k,v])=>`<div><label for="default-${k}">${v} ($)</label>${priceInput(`id="default-${k}" name="base-${k}"`,s.basePrices[k],'Quote per job')}</div>`).join('');
   $('fridgeSettings').innerHTML=Object.entries(CONDITIONS).map(([k,v])=>`<div><label for="fridge-${k}">${v} ($)</label>${priceInput(`id="fridge-${k}" name="fridge-${k}"`,s.fridge[k],'Quote per job')}</div>`).join('');
-  $('checklistSettings').innerHTML=Object.entries(TYPES).map(([k,v])=>`<div><label for="checklist-${k}">${v}</label><textarea name="checklist-${k}" id="checklist-${k}">${escape(s.checklists[k])}</textarea></div>`).join('');
-  featureUI?.settingsOpened();quoteUI?.settingsOpened();workspaceUI?.settingsOpened(section);serviceUI?.settingsOpened();quoteSettingsUI?.settingsOpened(s);$('settingsDialog').showModal();
+  featureUI.settingsOpened();quoteUI.settingsOpened();serviceUI.settingsOpened();quoteSettingsUI.settingsOpened(s);workspaceUI.openSettings(section);
 }
 $('settingsForm').addEventListener('submit',event=>{
   event.preventDefault();
@@ -131,10 +132,26 @@ $('settingsForm').addEventListener('submit',event=>{
   try{Object.assign(s,quoteSettingsUI.settingsValues(fd,office.settings));}
   catch(error){alert(error.message);return;}
   for(const k of ['businessName','contact','paymentNotes','oven','window'])s[k]=String(fd.get(k)||'').trim();
-  for(const k of Object.keys(TYPES)){s.basePrices[k]=String(fd.get('base-'+k)||'');s.checklists[k]=String(fd.get('checklist-'+k)||'');}
+  for(const k of Object.keys(TYPES))s.basePrices[k]=String(fd.get('base-'+k)||'');
   for(const k of Object.keys(CONDITIONS))s.fridge[k]=String(fd.get('fridge-'+k)||'');
   s.extraPrices={...s.extraPrices,...featureUI.settingsValues(fd),oven:s.oven};s.marketZip=office.settings.marketZip;s.roomPricing=quoteUI.settingsValues(fd);s.extraOrder=normalizeExtraOrder(workspaceUI.extraOrder(),s.customExtras);s.roundingMode=String(fd.get('roundingMode')||'nearest10');s.bedPolicy=office.settings.bedPolicy;Object.assign(s,serviceUI.settingsValues());
-  const next={...office,settings:normalizeSettings(s)};if(!write(DATA_KEY,next)){alert('Settings could not be saved. Export a backup before closing.');return;}office=next;$('settingsDialog').close();persist();render();message('Settings saved for new work.');
+  const next={...office,settings:normalizeSettings(s)};
+  if(!write(DATA_KEY,next)){alert('Settings could not be saved. Export a backup before closing.');return;}
+  office=next;
+  if(fd.has('applyPricingMethod')){
+    commitMutation(()=>{
+      const rules=captureQuoteRules(office.settings);
+      draft.pricingMethod=rules.method;
+      draft.pricingMode='auto';
+      draft.adjustmentCents=0;
+      draft.unitRate='';
+      draft.quoteRules={...draft.quoteRules,method:rules.method,roomPricing:rules.roomPricing,
+        basePrices:rules.basePrices,hourlyRates:rules.hourlyRates,areaRates:rules.areaRates};
+    });
+  }else{persist();render();}
+  workspaceUI.settingsSaved();
+  message('Settings saved.');
+
 });
 
 function showRecords(){renderRecords();$('recordsDialog').showModal();}
@@ -169,15 +186,7 @@ document.addEventListener('input',e=>{
   if(el.dataset.rate){if(el.dataset.rate==='windows')draft.windowPrice=el.value;else{const item=draft.custom.find(x=>x.id===el.dataset.rate);if(item)item.price=el.value;}}
   persist();renderSummary();
 });
-document.addEventListener('change',e=>{const el=e.target;if(el.matches('select[data-field]')){commitMutation(()=>{
-  if(el.dataset.field==='pricingMethod'){
-    draft.pricingMode='auto';draft.adjustmentCents=0;draft.unitRate='';
-    const current=captureQuoteRules(office.settings);
-    const rateField=el.value==='hourly'?'hourlyRates':el.value==='area'?'areaRates':null;
-    if(rateField)draft.quoteRules[rateField]=current[rateField];
-  }
-  draft[el.dataset.field]=el.value;
- });}else if(el.matches('select[data-extra]')){commitMutation(()=>{const extra=draft.extras.find(x=>x.id===el.dataset.extra);if(extra){extra.condition=el.value;extra.price=office.settings.fridge[el.value];}});} });
+document.addEventListener('change',e=>{const el=e.target;if(el.matches('select[data-field]')){commitMutation(()=>draft[el.dataset.field]=el.value);}else if(el.matches('select[data-extra]')){commitMutation(()=>{const extra=draft.extras.find(x=>x.id===el.dataset.extra);if(extra){extra.condition=el.value;extra.price=office.settings.fridge[el.value];}});} });
 
 document.addEventListener('click',async event=>{
   const close=event.target.closest('[data-close]');if(close){close.closest('dialog').close();return;}
@@ -207,7 +216,7 @@ document.addEventListener('click',async event=>{
   else if(action==='share'&&currentDocument){const text=documentText(currentDocument);try{if(navigator.share)await navigator.share({title:currentDocument.number,text});else{await navigator.clipboard.writeText(text);$('documentStatus').textContent='Copied. Paste into a message to your client.';}}catch(error){if(error.name!=='AbortError'){$('documentStatus').textContent='Sharing is unavailable. A text copy has been downloaded instead.';download(text,currentDocument.number+'.txt','text/plain;charset=utf-8');}}}
   else if(action==='downloadDocument'&&currentDocument){const css=await fetch(document.querySelector('link[rel=stylesheet]').href).then(r=>{if(!r.ok)throw new Error('Styles unavailable');return r.text();}).catch(()=>''),html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(currentDocument.number)}</title><style>${css}\nbody{background:white}.document-paper{max-width:800px;margin:20px auto}@media print{.document-paper{margin:0;padding:0}}</style></head><body><article class="document-paper">${documentMarkup(currentDocument)}</article></body></html>`;download(html,currentDocument.number.replace(/[^a-z0-9_-]/gi,'_')+'.html','text/html;charset=utf-8');$('documentStatus').textContent='Document downloaded. Open it in a browser to print or save as PDF.';}
   else if(action==='convert'&&currentDocument){if(confirm('Use this estimate for an invoice? This replaces the current draft; the saved estimate stays unchanged.')){const snapshot=clone(currentDocument.draft);snapshot.invoiceNumber='';snapshot.visitDate=today();commitMutation(()=>draft=snapshot);$('documentDialog').close();message('Estimate loaded. Adjust the cleaning date or prices, then create the invoice.');(matchMedia('(max-width:720px)').matches?$('basePrice'):$('quoteSummary')).scrollIntoView({block:'start',behavior:'smooth'});}}
-  else if(action==='backup'){const backup={app:'MG Est',version:1,exportedAt:new Date().toISOString(),draft,office};if(storageBlocked){try{backup.recovery={draft:localStorage.getItem(STORAGE_KEY),office:localStorage.getItem(DATA_KEY)};}catch{}}download(JSON.stringify(backup,null,2),'MG_Est_backup_'+today()+'.json','application/json');message('Backup exported. Keep it somewhere private.');}
+  else if(action==='backup'){const backup={app:'MG Cleaners',version:1,exportedAt:new Date().toISOString(),draft,office};if(storageBlocked){try{backup.recovery={draft:localStorage.getItem(STORAGE_KEY),office:localStorage.getItem(DATA_KEY)};}catch{}}download(JSON.stringify(backup,null,2),'MG_Cleaners_backup_'+today()+'.json','application/json');message('Backup exported. Keep it somewhere private.');}
   else if(action==='import')$('backupFile').click();
 });
 for(const [input,action] of [['newItem','addItem'],['extraName','addExtra']])$(input).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.querySelector(`[data-action="${action}"]`).click();}});
@@ -215,7 +224,7 @@ $('backupFile').addEventListener('change',async event=>{
   const file=event.target.files[0];if(!file)return;
   try{
     if(file.size>10000000)throw new Error('This backup is too large (10 MB maximum).');
-    const data=JSON.parse(await file.text());if(!['MG Est','MG Tally'].includes(data.app)||data.version!==1||!data.draft||!data.office||!Array.isArray(data.office.records))throw new Error('Choose an MG Est backup exported by this app.');
+    const data=JSON.parse(await file.text());if(!['MG Cleaners','MG Est','MG Tally'].includes(data.app)||data.version!==1||!data.draft||!data.office||!Array.isArray(data.office.records))throw new Error('Choose an MG Cleaners backup exported by this app.');
     const nextDraft=migrate(data.draft),nextOffice=normalizeOffice(data.office);if(!nextDraft.quoteRules)nextDraft.quoteRules=captureQuoteRules(nextOffice.settings,true);moveBedChargeToExtras(nextDraft,uid);
     if(!confirm(`Replace this device’s draft, settings, and saved documents with this backup (${nextOffice.records.length} documents, ${nextOffice.clients.length} clients)? Export your current backup first if you need it.`))return;
     const oldDraft=localStorage.getItem(STORAGE_KEY),oldOffice=localStorage.getItem(DATA_KEY);
@@ -238,6 +247,7 @@ quoteSettingsUI=initQuoteSettings({priceInput,escape,uid});
 estimateUI=initEstimateDraftUI({office:()=>office,draft:()=>draft,escape,uid,persist,message,refresh:render,replaceDraft:value=>commitMutation(()=>draft=value),saveOffice:next=>{if(!write(DATA_KEY,next))return false;office=next;renderSummary();return true;}});
 if(initialProblem)warn(initialProblem);
 render();message('Ready · saved on this device.');
+if(history.state?.settings)showSettings();
 if('serviceWorker' in navigator && (location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname))){
   const hadController=Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)$('updateNotice').hidden=false;});
