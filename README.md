@@ -126,7 +126,7 @@ Git sends changed files together. There is no need to upload HTML, JavaScript, a
 
 For GitHub Pages, retain the existing live URL and publishing folder where possible. Pages can publish automatically when changes reach its configured publishing branch: https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
 
-When publishing app-file changes, include index.html, app.js, features.js, quote-tools.js, pricing.mjs, estimator.mjs, clients.mjs, catalog.mjs, styles.css, sw.js, manifest.webmanifest, and icon.png together. The v14 service worker caches all app modules, including the settings drawer, checklist editor, supplied service lists, and window bulk-count helper, along with these assets for offline use. Keep the version query strings in index.html, app.js, and sw.js aligned when releasing new code or styles so installed apps fetch the updated assets.
+When publishing app-file changes, include index.html, app.js, features.js, quote-tools.js, pricing.mjs, estimator.mjs, clients.mjs, catalog.mjs, styles.css, sw.js, manifest.webmanifest, and icon.png together. The v15 service worker caches all app modules, including the settings drawer, checklist editor, supplied service lists, and window bulk-count helper, along with these assets for offline use. Keep the version query strings in index.html, app.js, and sw.js aligned when releasing new code or styles so installed apps fetch the updated assets.
 
 ## Local PDF dependencies
 

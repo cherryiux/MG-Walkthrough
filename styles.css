@@ -86,14 +86,15 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
   padding-top: env(safe-area-inset-top);
 }
 .settings-page-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
   align-items: center;
   gap: 24px;
   max-width: 1120px;
   margin: auto;
   padding: 18px 28px;
 }
-.settings-page-bar h1 {font: 28px Georgia,serif; margin: 0;}
+.settings-page-bar h1 {grid-column: 2; grid-row: 1; font: 28px Georgia,serif; margin: 0; text-align: center;}
 .settings-page-bar .btn {min-width: max-content;}
 .settings-page #settingsForm > .dialog-body {
   max-width: 1120px;
@@ -134,8 +135,8 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 .settings-nav-group button small {color: var(--muted); margin-top: 4px; line-height: 1.4; font-size: 11px;}
 .settings-section {padding: 22px;}
 .settings-section > h2 {margin: 0 0 18px; font-size: 19px;}
-#settingsCategories {white-space: nowrap;}
-#leaveSettings {margin-left: auto;}
+#settingsCategories {grid-column: 1; grid-row: 1; justify-self: start; white-space: nowrap;}
+#leaveSettings {grid-column: 3; grid-row: 1; justify-self: end;}
 .settings-page-footer {
   position: sticky;
   bottom: 0;
@@ -177,7 +178,23 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 #setupExplanation {max-width: 58ch;}
 
 /* Put the client search near the header and start the room controls sooner. */
+#app .masthead {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  padding-top: env(safe-area-inset-top);
+  background: var(--cream);
+}
+@supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+  #app .masthead {
+    background: #f7f5eeed;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+}
 #app .header-inner {padding-block: 8px;}
+#app .brand {gap: 8px; color: var(--green); font-size: 18px; letter-spacing: 1.6px; white-space: nowrap;}
+#app .brand-logo {width: 57px; height: 44px;}
 #app .workspace {padding-top: 10px;}
 #app .client-card {
   padding: 0;
@@ -188,14 +205,19 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 }
 #app .client-row input {min-height: 44px; padding-block: 9px;}
 #houseCleaningCard > .section-title {margin-bottom: 6px;}
+.auto-price-controls .hint {margin: 4px 0 0; line-height: 1.3; font-size: 10px; color: #56665a;}
+.auto-price-controls .text-button {min-height: 24px; padding-block: 2px; font-size: 10px;}
 @media (max-width: 720px) {
   #app .header-inner {padding-block: 4px;}
+  #app .brand {gap: 2px; font-size: 14px; letter-spacing: 1.1px;}
+  #app .brand-logo {width: 46px; height: 36px;}
   #app .workspace {padding-top: 7px;}
   #app .client-card {margin-bottom: 7px;}
   #houseCleaningCard {padding-top: 9px;}
   #houseCleaningCard > .section-title {margin-bottom: 4px;}
 }
 @media (max-width: 360px) {
+  #app .brand {font-size: 13px; letter-spacing: .9px;}
   .settings-page-bar {gap: 7px; padding-inline: 9px;}
   .settings-page-bar h1 {font-size: 21px;}
   .settings-page-bar .btn {padding-inline: 8px;}
