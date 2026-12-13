@@ -1,5 +1,5 @@
-const CACHE='mg-tally-v9';
-const ASSETS=['./','./index.html','./styles.css?v=9','./app.js?v=9','./pricing.mjs?v=9','./catalog.mjs?v=9','./estimator.mjs?v=9','./quote-tools.js?v=9','./clients.mjs?v=9','./features.js?v=9','./workspace-ui.js?v=9','./checklist-editor.js?v=9','./service-checklists.mjs?v=9','./window-services.mjs?v=9','./icon.png','./manifest.webmanifest'];
+const CACHE='mg-tally-v10';
+const ASSETS=['./','./index.html','./styles.css?v=10','./app.js?v=10','./pricing.mjs?v=10','./catalog.mjs?v=10','./estimator.mjs?v=10','./quote-tools.js?v=10','./clients.mjs?v=10','./features.js?v=10','./workspace-ui.js?v=10','./checklist-editor.js?v=10','./service-checklists.mjs?v=10','./window-services.mjs?v=10','./service-options.js?v=10','./estimate-draft-ui.js?v=10','./estimate-drafts.mjs?v=10','./customer-documents.mjs?v=10','./pdf-export.js?v=10','./vendor/jspdf-4.2.1.umd.min.js','./vendor/Lato-Regular.ttf','./vendor/Lato-Bold.ttf','./icon.png','./manifest.webmanifest'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting()));
 });

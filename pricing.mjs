@@ -1,6 +1,6 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText} from './catalog.mjs?v=9';
-import {DEFAULT_ROOMS,defaultRoomPricing,normalizeRoomPricing} from './estimator.mjs?v=9';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText} from './catalog.mjs?v=10';
+import {DEFAULT_ROOMS,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=10';
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 export const TYPES = {standard:'Standard cleaning',deep:'Deep cleaning',move:'Move-in / move-out',construction:'Post-construction'};
 export const FREQUENCIES = {once:{label:'One time',percent:0},four:{label:'Every 4 weeks',percent:5},two:{label:'Every 2 weeks',percent:10},weekly:{label:'Every week',percent:15}};
@@ -16,9 +16,12 @@ export function cents(value) {
   return Number.isFinite(n) && n >= 0 && n <= 1000000 ? Math.round((n + Number.EPSILON)*100) : null;
 }
 export function quantity(value) { const n=Number(value); return Number.isFinite(n)?Math.min(10000,Math.max(0,Math.floor(n))):0; }
+export function normalizeBedPolicy(raw){return {included:raw&&raw.included!==null&&raw.included!==''&&Number.isFinite(Number(raw.included))?Math.min(100,quantity(raw.included)):1,extraPrice:cents(raw?.extraPrice)===null?'':String(raw.extraPrice)};}
+export function bedPolicyText(policy){if(!policy)return '';const {included}=normalizeBedPolicy(policy);return `Up to ${included} bed${included===1?'':'s'} included, with a full change of sheets and duvet if requested. Additional beds are extra.`;}
+export function roomDescriptions(d){return [...Object.entries(ROOMS).filter(([k])=>d.rooms[k]>0).map(([k,name])=>`${name}: ${d.rooms[k]}`),...(d.customRooms||[]).filter(r=>r.count>0).map(r=>`${r.name}: ${r.count}`)];}
 export function today() { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); }
 export function fresh() {
-  return {client:'',clientId:null,phone:'',address:'',visitDate:today(),serviceDate:'',dueDate:'',notes:'',privateNotes:'',counts:{windows:0},custom:[],rooms:{...DEFAULT_ROOMS},cleanType:'standard',condition:'average',basePrice:'',pricingMode:'auto',adjustmentCents:0,windowsOnly:false,windowRates:{},frequency:'once',windowPrice:'',extras:[],invoiceNumber:'',paymentNotes:'',scopeText:'',documentId:null};
+  return {client:'',clientId:null,phone:'',address:'',visitDate:today(),serviceDate:'',dueDate:'',notes:'',privateNotes:'',counts:{windows:0},custom:[],rooms:{...DEFAULT_ROOMS},customRooms:[],beds:0,bedPolicy:null,estimateDraftId:null,cleanType:'standard',condition:'average',basePrice:'',pricingMode:'auto',adjustmentCents:0,windowsOnly:false,windowRates:{},frequency:'once',windowPrice:'',extras:[],invoiceNumber:'',paymentNotes:'',scopeText:'',documentId:null};
 }
 export function migrate(raw) {
   const source=raw && typeof raw==='object' && !Array.isArray(raw)?raw:{};
@@ -35,7 +38,10 @@ export function migrate(raw) {
   out.roundingMode=Object.hasOwn(ROUNDING,source.roundingMode)?source.roundingMode:'none';
   for(const key of ['interiorWindows','exteriorWindows','windowSills'])if(source.windowRates&&Object.hasOwn(source.windowRates,key))out.windowRates[key]=cents(source.windowRates[key])===null?'':String(source.windowRates[key]);
   for(const key of Object.keys(ROOMS)) out.rooms[key]=quantity(source.rooms?.[key]);
-  if(!source.pricingMode&&out.pricingMode==='auto'&&!Object.values(out.rooms).some(Boolean))out.rooms={...DEFAULT_ROOMS};
+  out.customRooms=normalizeCustomRooms(source.customRooms);
+  out.beds=quantity(source.beds);out.bedPolicy=source.bedPolicy&&typeof source.bedPolicy==='object'?normalizeBedPolicy(source.bedPolicy):out.beds?normalizeBedPolicy():null;
+  if(typeof source.estimateDraftId==='string')out.estimateDraftId=source.estimateDraftId;
+  if(!source.pricingMode&&out.pricingMode==='auto'&&!Object.values(out.rooms).some(Boolean)&&!out.customRooms.some(r=>r.count))out.rooms={...DEFAULT_ROOMS};
   out.counts.windows=quantity(source.counts?.windows);
   const ids=new Set(['windows']);
   for(const item of (Array.isArray(source.custom)?source.custom:[])) {
@@ -59,6 +65,7 @@ export function normalizeSettings(raw) {
   defaults.checklistVersion=1;
   defaults.roundingMode=Object.hasOwn(ROUNDING,s.roundingMode)?s.roundingMode:'nearest10';
   defaults.extraOrder=normalizeExtraOrder(s.extraOrder);
+  defaults.bedPolicy=normalizeBedPolicy(s.bedPolicy);
   for(const k of Object.keys(CONDITIONS)) if(s.fridge && Object.hasOwn(s.fridge,k)) defaults.fridge[k]=cents(s.fridge[k])===null?'':String(s.fridge[k]);
   for(const k of ['oven','window']) defaults[k]=cents(s[k])===null?'':String(s[k]);
   for(const key of Object.keys(defaults.extraPrices))if(s.extraPrices&&Object.hasOwn(s.extraPrices,key))defaults.extraPrices[key]=cents(s.extraPrices[key])===null?'':String(s.extraPrices[key]);
@@ -74,11 +81,13 @@ export function calculate(draft) {
   const add=(name,qty,price)=>{if(!qty)return; const unit=cents(price); if(unit===null) missing.push(name); lines.push({name,quantity:qty,unit:unit??0,amount:qty*(unit??0)});};
   if(!draft.windowsOnly)add(TYPES[draft.cleanType]||TYPES.standard,1,draft.basePrice);
   const base=draft.windowsOnly?0:lines[0].amount;
-  if(!draft.windowsOnly&&draft.pricingMode==='auto'&&!Object.values(draft.rooms||{}).some(v=>quantity(v)>0))missing.push('Rooms to clean');
+  if(!draft.windowsOnly&&draft.pricingMode==='auto'&&!Object.values(draft.rooms||{}).some(v=>quantity(v)>0)&&!(draft.customRooms||[]).some(r=>r.count>0))missing.push('Rooms to clean');
+  if(!draft.windowsOnly&&draft.pricingMode==='auto')for(const room of draft.customRooms||[])if(room.count>0&&cents(room.price)===null)missing.push(room.name+' room rate');
   for(const e of draft.extras||[]) {
     if(quantity(e.quantity)<1) missing.push(e.name+' (quantity must be at least 1)');
     add(e.name+(e.condition?` · ${CONDITIONS[e.condition]}`:''),quantity(e.quantity),e.price);
   }
+  if(draft.bedPolicy)add('Additional bed making & linen changes',Math.max(0,quantity(draft.beds)-normalizeBedPolicy(draft.bedPolicy).included),draft.bedPolicy.extraPrice);
   if(quantity(draft.counts?.windows)>0) add('Window cleaning',quantity(draft.counts.windows),draft.windowPrice);
   for(const e of draft.custom||[]) add(e.name,quantity(draft.counts?.[e.id]),e.price);
   if(draft.windowsOnly&&!lines.length)missing.push('A window service or extra to count');
@@ -93,7 +102,7 @@ export function makeDocument(draft,settings,kind,number,id) {
   if(!d.client.trim()) throw new Error('Enter a client name before creating a document.');
   if(result.missing.length) throw new Error('Set a price for: '+result.missing.join(', ')+'. Enter 0 for an included service.');
   if(!['estimate','invoice'].includes(kind)) throw new Error('Choose estimate or invoice.');
-  d.pricingMode='manual';d.adjustmentCents=0;
+  d.pricingMode='manual';d.adjustmentCents=0;d.estimateDraftId=null;
   return {id,kind,number,createdAt:new Date().toISOString(),draft:clone(d),business:clone(normalizeSettings(settings)),calculation:clone(result)};
 }
 export function normalizeRecords(raw) {

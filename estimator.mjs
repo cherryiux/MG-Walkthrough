@@ -4,6 +4,15 @@
 // not published competitor per-room rates. A reference home is 3 bed / 2 bath,
 // with one kitchen and one living/dining area.
 export const DEFAULT_ROOMS={bedrooms:3,bathrooms:2,halfBaths:0,kitchens:1,living:1};
+export function normalizeCustomRooms(raw){
+ const out=[],ids=new Set();
+ for(const room of Array.isArray(raw)?raw:[]){
+  if(!room||typeof room.id!=='string'||!room.id||ids.has(room.id)||['__proto__','constructor','prototype',...Object.keys(DEFAULT_ROOMS)].includes(room.id)||typeof room.name!=='string'||!room.name.trim())continue;
+  ids.add(room.id);const value=room.price,valid=value!==''&&value!==null&&value!==undefined&&String(value).trim()&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=1000000;
+  out.push({id:room.id,name:room.name.trim().slice(0,100),count:Number.isFinite(Number(room.count))?Math.min(10000,Math.max(0,Math.floor(Number(room.count)))):0,price:valid?String(value):''});
+ }
+ return out;
+}
 export function defaultRoomPricing(){return {setup:'50',bedrooms:'25',bathrooms:'40',halfBaths:'20',kitchens:'35',living:'20',multipliers:{standard:'1',deep:'1.55',move:'1.7',construction:''},condition:{light:'0.9',average:'1',heavy:'1.25'},roundTo:'5'};}
 export function normalizeRoomPricing(raw){
  const out=defaultRoomPricing(),s=raw&&typeof raw==='object'?raw:{};
@@ -16,6 +25,9 @@ export function automaticBase(draft,settings){
  const model=normalizeRoomPricing(settings.roomPricing),rooms=draft.rooms||{};
  let units=0,roomCount=0;const breakdown=[];
  for(const key of Object.keys(DEFAULT_ROOMS)){const count=Math.max(0,Number(rooms[key])||0);roomCount+=count;const amount=Math.round(Number(model[key])*100)*count;units+=amount;if(count)breakdown.push({key,count,amount});}
+ const missingRooms=[];
+ for(const room of normalizeCustomRooms(draft.customRooms)){roomCount+=room.count;if(!room.count)continue;if(room.price==='')missingRooms.push(room.name);const amount=Math.round(Number(room.price)*100)*room.count;units+=amount;breakdown.push({key:room.id,count:room.count,amount});}
+ if(missingRooms.length)return {amount:null,roomCount,breakdown,setup:0,factor:null,condition:1,reference:0,missingRooms};
  if(!roomCount)return {amount:0,roomCount:0,breakdown,setup:0,factor:1,condition:1,reference:0};
  const setup=Math.round(Number(model.setup)*100);units+=setup;
  const reference=setup+Object.entries(DEFAULT_ROOMS).reduce((sum,[key,count])=>sum+Math.round(Number(model[key])*100)*count,0);
