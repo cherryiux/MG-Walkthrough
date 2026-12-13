@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeSettings,fresh,migrate,calculate,makeDocument,normalizeRecords,clone} from '../pricing.mjs';
+import {normalizeRoomShortcuts,normalizeRoomPriceChoices,roomChoicePrice} from '../room-options.mjs';
+import {moveBedChargeToExtras} from '../legacy-beds.mjs';
+import {normalizeOffice,saveClient,loadClient} from '../clients.mjs';
+
+test('room shortcuts and reusable price choices migrate with useful defaults',()=>{
+ const s=normalizeSettings();assert.deepEqual(s.roomShortcuts,['Office','Loft','Den','Extra living']);assert.deepEqual(s.roomPriceChoices,['20','30']);
+ assert.deepEqual(normalizeRoomShortcuts([' Office ','office','Playroom','']),['Office','Playroom']);
+ assert.deepEqual(normalizeRoomPriceChoices(['20.00',20,'30','45.50',-1,'bad','',null]),['20','30','45.5']);
+ assert.equal(roomChoicePrice('0'),'0');assert.equal(roomChoicePrice(' '),null);assert.equal(roomChoicePrice(Infinity),null);
+ const custom=normalizeSettings({roomShortcuts:['Library'],roomPriceChoices:['30','40']});assert.deepEqual(normalizeOffice({settings:custom}).settings.roomPriceChoices,['30','40']);
+ assert.equal(normalizeSettings({bedPolicy:{included:1,extraPrice:'17.50'}}).extraPrices.bedMaking,'17.50');assert.equal(normalizeSettings({bedPolicy:{extraPrice:'17.50'},extraPrices:{bedMaking:''}}).extraPrices.bedMaking,'');
+ assert.deepEqual(normalizeSettings({roomShortcuts:[],roomPriceChoices:[]}).roomShortcuts,[]);assert.deepEqual(normalizeSettings({roomShortcuts:[],roomPriceChoices:[]}).roomPriceChoices,[]);
+});
+test('removing reusable choices does not reprice stored rooms or saved agreements',()=>{
+ const d={...fresh(),client:'Office test',basePrice:'280',customRooms:[{id:'office',name:'Office',count:1,price:'20'}]};
+ const profile=saveClient([],d,'client')[0],doc=makeDocument(d,{},'estimate','EST-1','one');
+ const office=normalizeOffice({settings:{roomPriceChoices:['30']},clients:[profile],records:[doc]});
+ assert.equal(loadClient(office.clients[0]).customRooms[0].price,'20');assert.equal(office.records[0].draft.customRooms[0].price,'20');assert.equal(office.records[0].calculation.total,28000);
+});
+test('legacy paid bed counters move to visible extras once and keep the exact total',()=>{
+ const d=migrate({...fresh(),client:'Legacy beds',basePrice:'200',frequency:'two',beds:3,bedPolicy:{included:1,extraPrice:'17.50'},extras:[{id:'fridge',name:'Inside fridge',quantity:1,price:'60'}]});
+ const before=calculate(d),saved=clone(d);assert.equal(moveBedChargeToExtras(d,()=> 'bed-extra'),true);const after=calculate(d);
+ assert.equal(after.total,before.total);assert.equal(after.discount,before.discount);assert.equal(d.beds,0);assert.equal(d.extras.at(-1).quantity,2);assert.equal(d.extras.at(-1).price,'17.50');assert.equal(d.extras.at(-1).presetId,'bedMaking');assert.equal(moveBedChargeToExtras(d,()=> 'duplicate'),false);assert.equal(migrate(d).extras.length,2);
+ const record=normalizeRecords([makeDocument(saved,{},'invoice','INV-1','one')])[0];assert.equal(record.draft.beds,3);assert.equal(record.draft.extras.length,1);assert.equal(record.calculation.total,before.total);
+});
+test('an unquoted legacy bed charge stays unquoted as an ordinary extra',()=>{
+ const d=migrate({...fresh(),basePrice:'200',beds:2,bedPolicy:{included:1,extraPrice:''}});moveBedChargeToExtras(d,()=> 'beds');assert.equal(d.extras[0].price,'');assert.ok(calculate(d).missing.some(x=>x.includes('bed making')));
+ const s=normalizeSettings();assert.equal(s.extraPrices.bedMaking,'');assert.equal(fresh().bedPolicy,null);
+});

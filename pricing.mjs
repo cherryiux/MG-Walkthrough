@@ -1,6 +1,7 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText} from './catalog.mjs?v=10';
-import {DEFAULT_ROOMS,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=10';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText} from './catalog.mjs?v=11';
+import {DEFAULT_ROOMS,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=11';
+import {normalizeRoomShortcuts,normalizeRoomPriceChoices} from './room-options.mjs?v=11';
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 export const TYPES = {standard:'Standard cleaning',deep:'Deep cleaning',move:'Move-in / move-out',construction:'Post-construction'};
 export const FREQUENCIES = {once:{label:'One time',percent:0},four:{label:'Every 4 weeks',percent:5},two:{label:'Every 2 weeks',percent:10},weekly:{label:'Every week',percent:15}};
@@ -66,9 +67,12 @@ export function normalizeSettings(raw) {
   defaults.roundingMode=Object.hasOwn(ROUNDING,s.roundingMode)?s.roundingMode:'nearest10';
   defaults.extraOrder=normalizeExtraOrder(s.extraOrder);
   defaults.bedPolicy=normalizeBedPolicy(s.bedPolicy);
+  defaults.roomShortcuts=normalizeRoomShortcuts(s.roomShortcuts);
+  defaults.roomPriceChoices=normalizeRoomPriceChoices(s.roomPriceChoices);
   for(const k of Object.keys(CONDITIONS)) if(s.fridge && Object.hasOwn(s.fridge,k)) defaults.fridge[k]=cents(s.fridge[k])===null?'':String(s.fridge[k]);
   for(const k of ['oven','window']) defaults[k]=cents(s[k])===null?'':String(s[k]);
   for(const key of Object.keys(defaults.extraPrices))if(s.extraPrices&&Object.hasOwn(s.extraPrices,key))defaults.extraPrices[key]=cents(s.extraPrices[key])===null?'':String(s.extraPrices[key]);
+  if(!s.extraPrices||!Object.hasOwn(s.extraPrices,'bedMaking'))defaults.extraPrices.bedMaking=cents(s.bedPolicy?.extraPrice)===null?'':String(s.bedPolicy.extraPrice);
   if(!s.extraPrices||!Object.hasOwn(s.extraPrices,'oven'))defaults.extraPrices.oven=defaults.oven;
   defaults.oven=defaults.extraPrices.oven;
   if(typeof s.marketZip==='string'&&/^\d{5}$/.test(s.marketZip))defaults.marketZip=s.marketZip;

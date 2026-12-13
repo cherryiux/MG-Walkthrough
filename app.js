@@ -1,14 +1,15 @@
-import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords,roomDescriptions,bedPolicyText} from './pricing.mjs?v=10';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras} from './catalog.mjs?v=10';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=10';
-import {initQuoteTools} from './quote-tools.js?v=10';
-import {normalizeOffice} from './clients.mjs?v=10';
-import {initFeatures} from './features.js?v=10';
-import {initWorkspaceUI} from './workspace-ui.js?v=10';
-import {customerDocumentMarkup,customerDocumentText} from './customer-documents.mjs?v=10';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument} from './pdf-export.js?v=10';
-import {initServiceOptions} from './service-options.js?v=10';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=10';
+import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords,roomDescriptions,bedPolicyText} from './pricing.mjs?v=11';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras} from './catalog.mjs?v=11';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=11';
+import {initQuoteTools} from './quote-tools.js?v=11';
+import {normalizeOffice} from './clients.mjs?v=11';
+import {initFeatures} from './features.js?v=11';
+import {initWorkspaceUI} from './workspace-ui.js?v=11';
+import {customerDocumentMarkup,customerDocumentText} from './customer-documents.mjs?v=11';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument} from './pdf-export.js?v=11';
+import {initServiceOptions} from './service-options.js?v=11';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=11';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=11';
 let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
@@ -19,7 +20,7 @@ const field=(id,label,type='text',placeholder='')=>`<div><label for="${id}">${la
 const section=(n,title,content,aside='',className='')=>`<section class="card ${className}"><div class="section-title"><h2>${title}</h2>${aside}</div>${content}</section>`;
 
 $('app').innerHTML=`
-<header class="masthead"><div class="header-inner"><a class="brand" href="./" aria-label="MG Cleaners home"><span class="brand-mark" aria-hidden="true">MG</span><span>MG CLEANERS<small>THE WALKTHROUGH STUDIO</small></span></a><nav aria-label="Tools"><button type="button" class="nav-button" data-action="records">Saved <span id="recordCount">0</span></button><button type="button" class="nav-button" data-action="settings">Settings</button></nav></div></header>
+<header class="masthead"><div class="header-inner"><a class="brand" href="./" aria-label="MG Cleaners home"><img class="brand-logo" src="assets/hummingbird.svg" width="54" height="42" alt=""><span>MG CLEANERS<small>THE WALKTHROUGH STUDIO</small></span></a><nav aria-label="Tools"><button type="button" class="nav-button" data-action="records">Saved <span id="recordCount">0</span></button><button type="button" class="nav-button" data-action="settings">Settings</button></nav></div></header>
 <main class="workspace"><div class="page-title"><h1>Walkthrough</h1><button class="btn outline" data-action="new" type="button">+ New</button></div><div id="storageWarning" class="notice" role="alert" hidden></div><div id="updateNotice" class="notice" hidden>An update is ready. <button type="button" class="text-button" data-action="refreshApp">Refresh app</button></div><div class="layout"><div class="editor">
 ${section('01','Client',`<div class="client-row"><label for="client" class="sr-only">Client name</label><input id="client" data-field="client" autocomplete="off" placeholder="Client name"><button type="button" class="btn outline" data-action="clientDetails" aria-haspopup="dialog">Details <span aria-hidden="true">›</span></button></div>`,'','client-card')}
 ${section('02','Cleaning',`<div id="cleanTypes" class="choice-grid" role="group" aria-label="Type of cleaning"></div><div class="fields two pricing-fields"><div><label for="condition">Home condition</label><select id="condition" data-field="condition"><option value="light">Light upkeep</option><option value="average">Average</option><option value="heavy">Heavy / extra attention</option></select></div><div><label for="basePrice">Main cleaning ($)</label><div class="money-field"><span>$</span>${priceInput('id="basePrice" data-field="basePrice"','','Your quote')}</div></div></div><details class="scope"><summary>Rooms & included services</summary><p class="hint">Room counts describe the job. Set your cleaning price after inspecting the home.</p><div id="rooms" class="room-grid"></div><label for="scopeText">Included services</label><textarea id="scopeText" data-field="scopeText" placeholder="Add included services, one per line."></textarea></details><h3 class="label-heading">Frequency</h3><div id="frequencies" class="frequency-grid" role="group" aria-label="Cleaning frequency"></div><p class="hint discount-hint">Discounts on cleaning only. Extras stay full price.</p>`)}
@@ -39,18 +40,19 @@ $('dialogs').innerHTML=`
 let storageBlocked=false,initialProblem='',office, draft;
 try { const raw=localStorage.getItem(DATA_KEY); const parsed=raw?JSON.parse(raw):{}; office=normalizeOffice(parsed); }
 catch {storageBlocked=true;initialProblem='Saved business data could not be read. It has not been overwritten. Export a recovery backup before restoring data.';office=normalizeOffice();}
-try {const saved=localStorage.getItem(STORAGE_KEY),source=saved?JSON.parse(saved):null;draft=source?migrate(source):freshWithSettings();if(source&&draft.pricingMode==='auto'&&!draft.clientId&&!draft.documentId){if(!source.roundingMode)draft.roundingMode=office.settings.roundingMode;if(!draft.bedPolicy)draft.bedPolicy=clone(office.settings.bedPolicy);}}
+try {const saved=localStorage.getItem(STORAGE_KEY),source=saved?JSON.parse(saved):null;draft=source?migrate(source):freshWithSettings();if(source&&draft.pricingMode==='auto'&&!draft.clientId&&!draft.documentId){if(!source.roundingMode)draft.roundingMode=office.settings.roundingMode;}}
 catch {storageBlocked=true;initialProblem='Your saved draft could not be read. It has not been overwritten. Export a recovery backup from Saved before restoring data.';draft=fresh();}
+moveBedChargeToExtras(draft,uid);
 let history=[],currentDocument=null,focusSnapshot=null,editedInput=null;
 const message=text=>{$('status').textContent=text;};
 function warn(text){$('storageWarning').hidden=false;$('storageWarning').textContent=text;}
 function write(key,value){if(storageBlocked){warn(initialProblem||'Saving is unavailable. Export a backup before closing.');return false;}try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{warn('Browser storage is unavailable or full. Your latest changes are not saved. Export a backup before closing.');return false;}}
-function persist(){syncAutoPrice(draft,office.settings);write(STORAGE_KEY,draft);}
+function persist(){moveBedChargeToExtras(draft,uid);syncAutoPrice(draft,office.settings);write(STORAGE_KEY,draft);}
 function remember(snapshot=draft){history.push(clone(snapshot));if(history.length>50)history.shift();$('undo').disabled=false;}
 function commitMutation(fn){remember();fn();persist();render();}
 function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
 function startNewWalkthrough(){if(confirm('Start a new walkthrough? Saved documents will stay in Saved. Copy or save the current walkthrough first if needed.')){commitMutation(()=>draft=freshWithSettings());message('Ready for the next client.');window.scrollTo({top:0,behavior:'smooth'});}}
-function freshWithSettings(){const d=fresh();d.bedPolicy=clone(office.settings.bedPolicy);d.roundingMode=office.settings.roundingMode;d.basePrice=office.settings.basePrices.standard;d.windowPrice=office.settings.window;d.paymentNotes=office.settings.paymentNotes;d.scopeText=office.settings.checklists.standard;return d;}
+function freshWithSettings(){const d=fresh();d.roundingMode=office.settings.roundingMode;d.basePrice=office.settings.basePrices.standard;d.windowPrice=office.settings.window;d.paymentNotes=office.settings.paymentNotes;d.scopeText=office.settings.checklists.standard;return d;}
 
 function counterControls(id,name,value,room=false){return `<div class="counter-controls"><button type="button" class="step" data-action="count" data-id="${escape(id)}" data-room="${room}" data-delta="-1" aria-label="Subtract one ${escape(name)}" ${value===0?'disabled':''}>−</button><span class="counter-number" aria-label="${escape(name)}: ${value}">${value}</span><button type="button" class="step plus" data-action="count" data-id="${escape(id)}" data-room="${room}" data-delta="1" aria-label="Add one ${escape(name)}">+</button></div>`;}
 function tallyRow(id,name,price,custom=false){const n=quantity(draft.counts[id]);return `<div class="counter-row"><button type="button" class="counter-label" data-action="count" data-id="${escape(id)}" data-delta="1" aria-label="Count one ${escape(name)}">${escape(name)}<small>Tap here to add 1</small></button>${counterControls(id,name,n)}<div class="unit-price"><label for="rate-${escape(id)}">$ per item</label>${priceInput(`id="rate-${escape(id)}" data-rate="${escape(id)}"`,price,'Price')}</div>${custom?`<button type="button" class="remove" data-action="removeItem" data-id="${escape(id)}" aria-label="Remove ${escape(name)}">×</button>`:''}</div>`;}
@@ -104,7 +106,7 @@ $('settingsForm').addEventListener('submit',event=>{
   for(const k of ['businessName','contact','paymentNotes','oven','window'])s[k]=String(fd.get(k)||'').trim();
   for(const k of Object.keys(TYPES)){s.basePrices[k]=String(fd.get('base-'+k)||'');s.checklists[k]=String(fd.get('checklist-'+k)||'');}
   for(const k of Object.keys(CONDITIONS))s.fridge[k]=String(fd.get('fridge-'+k)||'');
-  s.extraPrices={...office.settings.extraPrices,...featureUI.settingsValues(fd),oven:s.oven};s.marketZip=office.settings.marketZip;s.roomPricing=quoteUI.settingsValues(fd);s.extraOrder=workspaceUI.extraOrder();s.roundingMode=String(fd.get('roundingMode')||'nearest10');s.bedPolicy=serviceUI.settingsValues(fd);
+  s.extraPrices={...office.settings.extraPrices,...featureUI.settingsValues(fd),oven:s.oven};s.marketZip=office.settings.marketZip;s.roomPricing=quoteUI.settingsValues(fd);s.extraOrder=workspaceUI.extraOrder();s.roundingMode=String(fd.get('roundingMode')||'nearest10');s.bedPolicy=office.settings.bedPolicy;Object.assign(s,serviceUI.settingsValues());
   const next={...office,settings:normalizeSettings(s)};if(!write(DATA_KEY,next)){alert('Settings could not be saved. Export a backup before closing.');return;}office=next;$('settingsDialog').close();persist();render();message(draft.pricingMode==='auto'?'Defaults saved. Automatic base refreshed; existing extra rates kept.':'Defaults saved. Fixed quote and existing extra rates kept.');
 });
 
@@ -121,7 +123,7 @@ function saveDocument(kind){
     const generated=prefix+'-'+today().replaceAll('-','')+'-'+id.replaceAll('-','').slice(0,8).toUpperCase();
     const number=kind==='invoice'&&draft.invoiceNumber.trim()?draft.invoiceNumber.trim():generated;
     if(office.records.some(r=>r.kind===kind&&r.number===number))throw new Error('That invoice number is already saved. Enter a new number to create another invoice.');
-    const prepared=clone(draft);if(!prepared.bedPolicy)prepared.bedPolicy=clone(office.settings.bedPolicy);
+    const prepared=clone(draft);
     const doc=makeDocument(prepared,office.settings,kind,number,id),next={...office,records:[doc,...office.records]};
     if(!write(DATA_KEY,next))throw new Error('The document could not be saved. Export a backup or free browser storage, then try again.');
     office=next;renderSummary();showDocument(doc);message((kind==='invoice'?'Invoice':'Estimate')+' saved.');

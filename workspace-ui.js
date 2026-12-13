@@ -1,5 +1,5 @@
-import {ROUNDING,TYPES,FREQUENCIES,ROOMS,calculate,money,roomDescriptions,bedPolicyText} from './pricing.mjs?v=10';
-import {orderedExtras,isWindowExtra,normalizeExtraOrder} from './catalog.mjs?v=10';
+import {ROUNDING,TYPES,FREQUENCIES,ROOMS,calculate,money,roomDescriptions,bedPolicyText} from './pricing.mjs?v=11';
+import {orderedExtras,isWindowExtra,normalizeExtraOrder} from './catalog.mjs?v=11';
 
 export function initWorkspaceUI(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;

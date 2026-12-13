@@ -1,4 +1,4 @@
-import {SERVICE_CHECKLISTS} from './service-checklists.mjs?v=10';
+import {SERVICE_CHECKLISTS} from './service-checklists.mjs?v=11';
 export {SERVICE_CHECKLISTS};
 export const EXTRA_PRESETS=[
  {id:'fridge',name:'Inside fridge',unit:'per fridge',icon:'▤'},
@@ -11,7 +11,8 @@ export const EXTRA_PRESETS=[
  {id:'cabinets',name:'Inside cabinets',unit:'per job',icon:'▧'},
  {id:'baseboards',name:'Baseboards',unit:'per job',icon:'⌑'},
  {id:'walls',name:'Walls',unit:'per job',icon:'▨'},
- {id:'declutter',name:'Decluttering',unit:'per job',icon:'◇'}
+ {id:'declutter',name:'Decluttering',unit:'per job',icon:'◇'},
+ {id:'bedMaking',name:'Bed making / linen changes',unit:'per bed',icon:'▰'}
 ];
 export const WINDOW_SERVICES=[
  {id:'interiorWindows',name:'Interior glass'},

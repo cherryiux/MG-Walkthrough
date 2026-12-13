@@ -1,7 +1,7 @@
-import {initChecklistEditor} from './checklist-editor.js?v=10';
-import {EXTRA_PRESETS,MARKET} from './catalog.mjs?v=10';
-import {clientMatches,loadClient,saveClient,searchKey} from './clients.mjs?v=10';
-import {TYPES,FREQUENCIES,calculate,money,cents} from './pricing.mjs?v=10';
+import {initChecklistEditor} from './checklist-editor.js?v=11';
+import {EXTRA_PRESETS,MARKET} from './catalog.mjs?v=11';
+import {clientMatches,loadClient,saveClient,searchKey} from './clients.mjs?v=11';
+import {TYPES,FREQUENCIES,calculate,money,cents} from './pricing.mjs?v=11';
 
 export function initFeatures(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;

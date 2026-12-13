@@ -1,5 +1,5 @@
-const CACHE='mg-tally-v10';
-const ASSETS=['./','./index.html','./styles.css?v=10','./app.js?v=10','./pricing.mjs?v=10','./catalog.mjs?v=10','./estimator.mjs?v=10','./quote-tools.js?v=10','./clients.mjs?v=10','./features.js?v=10','./workspace-ui.js?v=10','./checklist-editor.js?v=10','./service-checklists.mjs?v=10','./window-services.mjs?v=10','./service-options.js?v=10','./estimate-draft-ui.js?v=10','./estimate-drafts.mjs?v=10','./customer-documents.mjs?v=10','./pdf-export.js?v=10','./vendor/jspdf-4.2.1.umd.min.js','./vendor/Lato-Regular.ttf','./vendor/Lato-Bold.ttf','./icon.png','./manifest.webmanifest'];
+const CACHE='mg-tally-v11';
+const ASSETS=['./','./index.html','./styles.css?v=11','./app.js?v=11','./pricing.mjs?v=11','./catalog.mjs?v=11','./estimator.mjs?v=11','./quote-tools.js?v=11','./clients.mjs?v=11','./features.js?v=11','./workspace-ui.js?v=11','./checklist-editor.js?v=11','./service-checklists.mjs?v=11','./window-services.mjs?v=11','./service-options.js?v=11','./estimate-draft-ui.js?v=11','./estimate-drafts.mjs?v=11','./customer-documents.mjs?v=11','./pdf-export.js?v=11','./vendor/jspdf-4.2.1.umd.min.js','./vendor/Lato-Regular.ttf','./vendor/Lato-Bold.ttf','./room-options.mjs?v=11','./legacy-beds.mjs?v=11','./assets/hummingbird.svg','./icon.png','./manifest.webmanifest'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting()));
 });

@@ -1,6 +1,6 @@
-import {TYPES,bedPolicyText} from './pricing.mjs?v=10';
-import {parseChecklist,checklistText,defaultChecklistText} from './catalog.mjs?v=10';
-import {checklistPdf,readyPdfButtons,savePdf,sharePdf} from './pdf-export.js?v=10';
+import {TYPES,bedPolicyText} from './pricing.mjs?v=11';
+import {parseChecklist,checklistText,defaultChecklistText} from './catalog.mjs?v=11';
+import {checklistPdf,readyPdfButtons,savePdf,sharePdf} from './pdf-export.js?v=11';
 
 export function initChecklistEditor(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape,dialog=$('includedDialog');
@@ -11,7 +11,7 @@ export function initChecklistEditor(ctx){
  dialog.querySelector('.dialog-footer').prepend(dialog.querySelector('[data-check="sharePdf"]'));
  readyPdfButtons(dialog);
  const value=()=>checklistText([...(summary.trim()?[{title:'Summary',items:[summary.trim()]}]:[]),...groups]);
- const policy=()=>forDefault?ctx.office().settings.bedPolicy:ctx.draft().bedPolicy||ctx.office().settings.bedPolicy;
+ const policy=()=>forDefault?null:ctx.draft().bedPolicy||null;
  function load(text){const parsed=parseChecklist(text),intro=parsed.find(g=>g.title.toLowerCase()==='summary');summary=intro?.items.join(' ')||'';groups=parsed.filter(g=>g!==intro);draw();}
  function arrows(index,length,group,task=''){return `<span class="reorder-controls"><button type="button" data-check="up" data-group="${group}" data-task="${task}" aria-label="Move ${task===''?'category':'task'} up" ${index===0?'disabled':''}>↑</button><button type="button" data-check="down" data-group="${group}" data-task="${task}" aria-label="Move ${task===''?'category':'task'} down" ${index===length-1?'disabled':''}>↓</button><button type="button" data-check="remove" data-group="${group}" data-task="${task}" aria-label="Remove ${task===''?'category':'task'}">×</button></span>`;}
  function draw(){
@@ -20,6 +20,7 @@ export function initChecklistEditor(ctx){
   $('checklistNotice').textContent=forDefault?'Edit the reusable default. Existing client agreements keep their saved scope.':'This quote’s scope. Save a default to reuse changes, or apply them to this quote.';
   $('applyChecklistButton').hidden=forDefault;
   $('checklistBedPolicy').textContent=['standard','deep'].includes(type)?bedPolicyText(policy()):'';
+  $('checklistBedPolicy').hidden=!$('checklistBedPolicy').textContent;
   $('checklistView').innerHTML=editing?`<label for="checklistSummary">Summary</label><textarea id="checklistSummary" data-check-summary>${e(summary)}</textarea>${groups.map((g,i)=>`<section class="checklist-edit-group"><div class="checklist-edit-heading"><input aria-label="Category name" data-group-title="${i}" value="${e(g.title)}">${arrows(i,groups.length,i)}</div>${g.items.map((item,j)=>`<div class="checklist-edit-task"><span aria-hidden="true">✓</span><textarea rows="2" aria-label="Task" data-group-item="${i}" data-task-index="${j}">${e(item)}</textarea>${arrows(j,g.items.length,i,j)}</div>`).join('')}<button class="text-button" type="button" data-check="addTask" data-group="${i}">+ Add task</button></section>`).join('')}<button class="btn outline" type="button" data-check="addGroup">+ Add category</button>`:`${summary?`<p class="checklist-summary">${e(summary)}</p>`:''}<div class="checklist-grid">${groups.map(g=>`<details class="checklist-category"><summary><span class="category-mark" aria-hidden="true">${e(g.title.slice(0,2))}</span><strong>${e(g.title)}</strong><small>${g.items.length} items ›</small></summary><ul>${g.items.map(item=>`<li>${e(item)}</li>`).join('')}</ul></details>`).join('')}</div>`;
  }
  function open(defaults=false){forDefault=defaults;type=ctx.draft().cleanType;editing=defaults;$('checklistStatus').textContent='';load((defaults?'':ctx.draft().scopeText)||(ctx.office().settings.checklists[type]??defaultChecklistText(type)));dialog.showModal();}
