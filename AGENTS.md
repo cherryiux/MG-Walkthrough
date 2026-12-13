@@ -1,4 +1,4 @@
-# MG Tally maintenance
+# MG Est maintenance
 
 - Keep plain HTML, CSS, and JavaScript unless the requested feature calls for a different approach. No build step is currently required.
 - Read README.md for local preview and release steps.

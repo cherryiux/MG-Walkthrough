@@ -1,7 +1,7 @@
-import {WINDOW_SERVICES,isWindowExtra} from './catalog.mjs?v=11';
-import {setWindowCounts} from './window-services.mjs?v=11';
-import {automaticBase,DEFAULT_ROOMS,normalizeRoomPricing} from './estimator.mjs?v=11';
-import {ROOMS,money,cents,quantity,roomDescriptions} from './pricing.mjs?v=11';
+import {WINDOW_SERVICES,isWindowExtra} from './catalog.mjs?v=12';
+import {setWindowCounts} from './window-services.mjs?v=12';
+import {automaticBase,DEFAULT_ROOMS,normalizeRoomPricing} from './estimator.mjs?v=12';
+import {ROOMS,money,cents,quantity,roomDescriptions} from './pricing.mjs?v=12';
 
 export function initQuoteTools(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
@@ -22,7 +22,14 @@ export function initQuoteTools(ctx){
  let modeWasWindows=null;
  function rateFor(id){return Object.hasOwn(ctx.draft().windowRates,id)?ctx.draft().windowRates[id]:ctx.office().settings.extraPrices[id];}
  function controls(service,extra,index){const id=extra?.id,count=extra?quantity(extra.quantity):0,rate=extra?.price??rateFor(service.id),suffix=id||service.id,label=service.name+(index>0?' · saved rate '+(index+1):'');return `<div class="window-row"><button type="button" class="counter-label" data-action="windowCount" data-kind="${service.id}" ${id?`data-id="${e(id)}"`:''} data-delta="1">${e(label)}<small>Tap to add 1</small></button><div class="counter-controls"><button type="button" class="step" data-action="windowCount" data-kind="${service.id}" ${id?`data-id="${e(id)}"`:''} data-delta="-1" aria-label="Subtract one ${e(label)}" ${!count?'disabled':''}>−</button><span class="counter-number">${count}</span><button type="button" class="step plus" data-action="windowCount" data-kind="${service.id}" ${id?`data-id="${e(id)}"`:''} data-delta="1" aria-label="Add one ${e(label)}">+</button></div><div class="unit-price"><label for="window-rate-${e(suffix)}">$ each</label>${ctx.priceInput(`id="window-rate-${e(suffix)}" ${id?`data-extra="${e(id)}" data-prop="price"`:`data-window-rate="${service.id}"`}`,rate)}</div></div>`;}
- function renderWindows(){const d=ctx.draft();$('windowRows').innerHTML=WINDOW_SERVICES.map(service=>{const entries=d.extras.filter(x=>x.presetId===service.id);return entries.length?entries.map((extra,index)=>controls(service,extra,index)).join(''):controls(service,null,0);}).join('');
+ function renderWindows(){const d=ctx.draft();$('windowRows').innerHTML=WINDOW_SERVICES.map(service=>{const entries=d.extras.filter(x=>x.presetId===service.id);return entries.length?entries.map((extra,index)=>controls(service,extra,index)).join(''):ctx.office().settings.hiddenExtras.includes(service.id)?'':controls(service,null,0);}).join('');
+  for(const input of document.querySelectorAll('[data-bulk-service]')){
+   const hidden=ctx.office().settings.hiddenExtras.includes(input.dataset.bulkService);
+   input.disabled=hidden;
+   input.closest('label').hidden=hidden;
+  }
+  document.querySelector('.window-bulk').hidden=WINDOW_SERVICES.every(service=>ctx.office().settings.hiddenExtras.includes(service.id));
+  $('windowPanel').hidden=document.querySelector('.window-bulk').hidden&&!d.extras.some(isWindowExtra)&&!quantity(d.counts.windows);
   $('legacyWindowRows').innerHTML=quantity(d.counts.windows)?`<div class="legacy-window-note"><p class="hint">Previous unclassified window count · kept at its original price. These are already counted below.</p>${ctx.tallyRow('windows','Previous window tally',d.windowPrice)}</div>`:'';
   $('windowServiceCount').textContent=(d.extras.filter(isWindowExtra).reduce((sum,x)=>sum+quantity(x.quantity),0)+quantity(d.counts.windows))+' service counts';
  }
@@ -31,8 +38,9 @@ export function initQuoteTools(ctx){
   if(modeWasWindows!==d.windowsOnly){if(d.windowsOnly)$('windowPanel').open=true;modeWasWindows=d.windowsOnly;}
   $('roomSelectionSummary').textContent=roomDescriptions(d).join(' · ')||'No house rooms selected. Add only the rooms being cleaned.';
   const adjusted=d.adjustmentCents?` · ${d.adjustmentCents>0?'+':'−'}${money(Math.abs(d.adjustmentCents))} adjustment`:'';
-  $('autoPriceHint').textContent=d.pricingMode==='auto'?(auto.amount===null?(auto.missingRooms?.length?'Set the room weight for '+auto.missingRooms.join(', ')+'.':'Set a reference price or service multiplier for this cleaning type.'):'Automatic room price'+adjusted+' · edit to adjust.'): 'Fixed quote · use calculated price to reprice the selected rooms.';
-  $('autoPriceButton').textContent=auto.amount===null?'Use room pricing':'Use calculated '+money(auto.amount);$('autoPriceButton').hidden=d.pricingMode==='auto'&&!d.adjustmentCents;$('fixedPriceButton').hidden=d.pricingMode==='manual';
+  const roomMethod=!d.pricingMethod||d.pricingMethod==='room';
+  $('autoPriceHint').textContent=d.pricingMode==='auto'?(auto.amount===null?(auto.missing?.length?'Enter '+auto.missing.join(', ')+'.':auto.missingRooms?.length?'Set the room weight for '+auto.missingRooms.join(', ')+'.':'Set a reference price or service multiplier for this cleaning type.'):(roomMethod?'Automatic room price':d.pricingMethod==='hourly'?'Hourly estimate':'Square-foot estimate')+adjusted+' · edit to adjust.'): 'Fixed quote · use calculated price to reprice this visit.';
+  $('autoPriceButton').textContent=auto.amount===null?'Use calculated pricing':'Use calculated '+money(auto.amount);$('autoPriceButton').hidden=d.pricingMode==='auto'&&!d.adjustmentCents;$('fixedPriceButton').hidden=d.pricingMode==='manual';
   if(document.activeElement!==$('basePrice'))$('basePrice').value=d.basePrice;
  }
  document.addEventListener('input',event=>{const field=event.target;if(!field.dataset.windowRate)return;ctx.remember();ctx.draft().windowRates[field.dataset.windowRate]=field.value;ctx.persist();ctx.updateSummary();});
@@ -40,7 +48,7 @@ export function initQuoteTools(ctx){
  document.addEventListener('click',event=>{const button=event.target.closest('[data-action]');if(!button)return;const {action,id}=button.dataset;
   if(action==='restoreHouse')ctx.mutate(()=>ctx.draft().windowsOnly=false);
   else if(action==='copyInsideCount'){$('windowBulkCount').value=ctx.draft().extras.filter(x=>x.presetId==='interiorWindows').reduce((sum,x)=>sum+quantity(x.quantity),0);$('windowBulkStatus').textContent='Inside count copied. Select the services you want, then Apply count.';}
-  else if(action==='applyWindowCount'){const ids=[...document.querySelectorAll('[data-bulk-service]:checked')].map(x=>x.dataset.bulkService),field=$('windowBulkCount');if(!ids.length||!field.value||!field.checkValidity()){$('windowBulkStatus').textContent='Enter a whole count and select at least one service.';return;}try{const d=ctx.draft();for(const id of ids)if(d.extras.filter(x=>x.presetId===id).length>1)throw new Error('Multiple saved rates: adjust those rows separately to keep their prices.');ctx.mutate(()=>setWindowCounts(d,ids,field.value,ctx.office().settings.extraPrices,ctx.uid));$('windowBulkStatus').textContent='Count applied to the selected services.';}catch(error){$('windowBulkStatus').textContent=error.message;}}
+  else if(action==='applyWindowCount'){const ids=[...document.querySelectorAll('[data-bulk-service]:checked:not(:disabled)')].map(x=>x.dataset.bulkService),field=$('windowBulkCount');if(!ids.length||!field.value||!field.checkValidity()){$('windowBulkStatus').textContent='Enter a whole count and select at least one service.';return;}try{const d=ctx.draft();for(const id of ids)if(d.extras.filter(x=>x.presetId===id).length>1)throw new Error('Multiple saved rates: adjust those rows separately to keep their prices.');ctx.mutate(()=>setWindowCounts(d,ids,field.value,ctx.office().settings.extraPrices,ctx.uid));$('windowBulkStatus').textContent='Count applied to the selected services.';}catch(error){$('windowBulkStatus').textContent=error.message;}}
   else if(action==='clearRooms')ctx.mutate(()=>{for(const key of Object.keys(ROOMS))ctx.draft().rooms[key]=0;for(const room of ctx.draft().customRooms)room.count=0;});
   else if(action==='autoPrice')ctx.mutate(()=>{ctx.draft().pricingMode='auto';ctx.draft().adjustmentCents=0;});
   else if(action==='fixedPrice')ctx.mutate(()=>{ctx.draft().pricingMode='manual';ctx.draft().adjustmentCents=0;});

@@ -1,9 +1,9 @@
-import {ROUNDING,TYPES,FREQUENCIES,ROOMS,calculate,money,roomDescriptions,bedPolicyText} from './pricing.mjs?v=11';
-import {orderedExtras,isWindowExtra,normalizeExtraOrder} from './catalog.mjs?v=11';
+import {ROUNDING,TYPES,FREQUENCIES,ROOMS,calculate,money,roomDescriptions,bedPolicyText} from './pricing.mjs?v=12';
+import {orderedExtras,isWindowExtra,normalizeExtraOrder} from './catalog.mjs?v=12';
 
 export function initWorkspaceUI(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
- const titles={business:'Business information',house:'House cleaning prices',extras:'Windows & extras prices',multipliers:'Service & condition multipliers',order:'Organize extras',rounding:'Total rounding'};
+ const titles={business:'Business information',methods:'Pricing method & minimum',house:'House cleaning prices',cleanings:'Cleaning types & recurring visits',extras:'Windows & extras prices',customer:'What your client sees',multipliers:'Service & condition multipliers',order:'Organize extras',rounding:'Total rounding'};
  const pageTitle=document.querySelector('.page-title');pageTitle.remove();
  const nav=document.querySelector('.header-inner nav'),saved=nav.querySelector('[data-action="records"]'),clients=nav.querySelector('[data-action="clients"]'),market=document.querySelector('[data-action="market"]');
  nav.insertAdjacentHTML('afterbegin','<button type="button" class="nav-button" data-action="resetDraft">Reset</button>');
@@ -20,13 +20,19 @@ export function initWorkspaceUI(ctx){
  section('house').insertAdjacentHTML('beforeend','<p class="hint">Editable room weights calibrated to the saved 93612 references. These are starting assumptions for your business. Only selected rooms are priced.</p>');section('house').append(room);section('house').insertAdjacentHTML('beforeend','<label for="room-round">Calculated base rounding</label>');section('house').append(baseRound);section('house').insertAdjacentHTML('beforeend','<h3>Reference home prices · optional</h3><p class="hint">3 bedrooms, 2 bathrooms, 1 kitchen, and 1 living/dining area. Leave blank to use the room model.</p>');section('house').append(base);
  section('extras').insertAdjacentHTML('beforeend','<h3>Inside fridge</h3><p class="hint">Per appliance. Average defaults to $60; light and heavy are yours to set.</p>');section('extras').append(fridge,oven,extra);
  section('multipliers').insertAdjacentHTML('beforeend','<p class="hint">Multiply the room-based cleaning price by service type and home condition. Extras keep their own prices.</p><h3>Service type</h3>');section('multipliers').append(service);section('multipliers').insertAdjacentHTML('beforeend','<h3>Home condition</h3>');section('multipliers').append(condition);
- section('rounding').innerHTML=`<h3>Total rounding</h3><label for="defaultRounding">Default for new walkthroughs</label><select id="defaultRounding" name="roundingMode">${options}</select><p class="hint">Nearest $10: $131.50 → $130; $135 or $135.50 → $140. Rounding happens after the cleaning discount and all extras, and appears as an adjustment on documents. Change the current quote in Price details.</p>`;
+ section('rounding').innerHTML=`<h3>Total rounding</h3><label for="defaultRounding">Default for new walkthroughs</label><select id="defaultRounding" name="roundingMode">${options}</select><p class="hint">Nearest $10: $131.50 → $130; $135 or $135.50 → $140. Rounding happens after the cleaning discount and all extras, and appears in Price details. Change the current quote in Price details.</p>`;
  section('order').innerHTML='<h3>Organize extras</h3><p class="hint">Move presets up or down to set their order in the horizontal extras row. Window services stay together in Window tally.</p><div id="extraOrderList"></div>';
  $('storedChecklistFields').append(checklists);
  let order=[];
- function drawOrder(){const presets=order.map(id=>orderedExtras({extraOrder:order}).find(p=>p.id===id)).filter(p=>p&&!isWindowExtra({presetId:p.id}));$('extraOrderList').innerHTML=presets.map((p,i)=>`<div class="order-row"><span>${e(p.name)}</span><div class="reorder-controls"><button type="button" data-order="${p.id}" data-delta="-1" aria-label="Move ${e(p.name)} up" ${i===0?'disabled':''}>↑</button><button type="button" data-order="${p.id}" data-delta="1" aria-label="Move ${e(p.name)} down" ${i===presets.length-1?'disabled':''}>↓</button></div></div>`).join('');}
+ function drawOrder(){const presets=order.map(id=>orderedExtras({extraOrder:order,customExtras:ctx.office().settings.customExtras}).find(p=>p.id===id)).filter(p=>p&&!isWindowExtra({presetId:p.id}));$('extraOrderList').innerHTML=presets.map((p,i)=>`<div class="order-row"><span>${e(p.name)}</span><div class="reorder-controls"><button type="button" data-order="${p.id}" data-delta="-1" aria-label="Move ${e(p.name)} up" ${i===0?'disabled':''}>↑</button><button type="button" data-order="${p.id}" data-delta="1" aria-label="Move ${e(p.name)} down" ${i===presets.length-1?'disabled':''}>↓</button></div></div>`).join('');}
  function showSection(key){$('settingsSection').value=key;body.querySelectorAll('[data-settings-section]').forEach(s=>s.hidden=s.dataset.settingsSection!==key);body.closest('dialog').querySelector('h2').textContent=titles[key];body.scrollTop=0;}
  $('settingsSection').addEventListener('change',()=>showSection($('settingsSection').value));
+ $('settingsForm').addEventListener('invalid',event=>{
+  const field=event.target,settingsSection=field.closest('[data-settings-section]');
+  if(settingsSection?.hidden)showSection(settingsSection.dataset.settingsSection);
+  const disclosure=field.closest('details');
+  if(disclosure)disclosure.open=true;
+ },true);
  $('extraOrderList').addEventListener('click',event=>{const b=event.target.closest('[data-order]');if(!b)return;const visible=order.filter(id=>!isWindowExtra({presetId:id})),i=visible.indexOf(b.dataset.order),j=i+Number(b.dataset.delta);if(j<0||j>=visible.length)return;const a=order.indexOf(visible[i]),z=order.indexOf(visible[j]);[order[a],order[z]]=[order[z],order[a]];drawOrder();});
  document.querySelector('#priceDetailsDialog .dialog-body').insertAdjacentHTML('afterbegin',`<div class="quote-rounding"><label for="quoteRounding">Round this visit’s final total</label><select id="quoteRounding">${options}</select></div>`);
  $('quoteLines').insertAdjacentHTML('afterend','<button type="button" class="text-button light" data-action="priceDetails">Price details & rounding ›</button>');
@@ -40,5 +46,5 @@ export function initWorkspaceUI(ctx){
  let start=null;
  document.addEventListener('touchstart',event=>{const t=event.changedTouches[0];start=!document.querySelector('dialog[open]')&&t.clientX>innerWidth-48&&!event.target.closest('input,textarea,select,.extra-shortcuts,.room-grid,.choice-grid,.frequency-grid')?{x:t.clientX,y:t.clientY}:null;},{passive:true});
  document.addEventListener('touchend',event=>{const t=event.changedTouches[0];if(start&&start.x-t.clientX>65&&Math.abs(start.y-t.clientY)<45)open();start=null;},{passive:true});
- return {open,extraOrder:()=>normalizeExtraOrder(order),settingsOpened(key){order=normalizeExtraOrder(ctx.office().settings.extraOrder);$('defaultRounding').value=ctx.office().settings.roundingMode;drawOrder();showSection(Object.hasOwn(titles,key)?key:'business');},renderSummary(){$('quoteRounding').value=ctx.draft().roundingMode||'none';}};
+ return {open,extraOrder:()=>normalizeExtraOrder(order,ctx.office().settings.customExtras),settingsOpened(key){order=normalizeExtraOrder(ctx.office().settings.extraOrder,ctx.office().settings.customExtras);$('defaultRounding').value=ctx.office().settings.roundingMode;drawOrder();showSection(Object.hasOwn(titles,key)?key:'business');},renderSummary(){$('quoteRounding').value=ctx.draft().roundingMode||'none';}};
 }

@@ -1,4 +1,4 @@
-import {SERVICE_CHECKLISTS} from './service-checklists.mjs?v=11';
+import {SERVICE_CHECKLISTS} from './service-checklists.mjs?v=12';
 export {SERVICE_CHECKLISTS};
 export const EXTRA_PRESETS=[
  {id:'fridge',name:'Inside fridge',unit:'per fridge',icon:'▤'},
@@ -43,8 +43,24 @@ export function legacyStarterChecklist(type){
 export function checklistText(groups){return groups.map(g=>'['+g.title+']\n'+g.items.map(item=>'• '+item).join('\n')).join('\n\n');}
 export function starterChecklist(type){return JSON.parse(JSON.stringify((SERVICE_CHECKLISTS[type]||SERVICE_CHECKLISTS.standard).groups));}
 export function defaultChecklistText(type){const data=SERVICE_CHECKLISTS[type]||SERVICE_CHECKLISTS.standard;return checklistText([{title:'Summary',items:[data.summary]},...data.groups]);}
-export function normalizeExtraOrder(value){const known=EXTRA_PRESETS.map(p=>p.id);return [...new Set([...(Array.isArray(value)?value.filter(id=>known.includes(id)):[]),...known])];}
-export function orderedExtras(settings){return normalizeExtraOrder(settings.extraOrder).map(id=>EXTRA_PRESETS.find(p=>p.id===id));}
+export function normalizeCustomExtras(raw){
+ const seen=new Set(),presets=[];
+ for(const item of Array.isArray(raw)?raw:[]){
+  if(!item||typeof item.id!=='string'||!/^extra-[\w-]{1,80}$/.test(item.id)||seen.has(item.id)||typeof item.name!=='string'||!item.name.trim())continue;
+  seen.add(item.id);
+  presets.push({id:item.id,name:item.name.trim().slice(0,100),unit:'per item',icon:'+'});
+ }
+ return presets;
+}
+export function extraCatalog(settings){return [...EXTRA_PRESETS,...normalizeCustomExtras(settings?.customExtras)];}
+export function normalizeExtraOrder(value,customExtras=[]){
+ const known=extraCatalog({customExtras}).map(p=>p.id);
+ return [...new Set([...(Array.isArray(value)?value.filter(id=>known.includes(id)):[]),...known])];
+}
+export function orderedExtras(settings){
+ const catalog=extraCatalog(settings);
+ return normalizeExtraOrder(settings.extraOrder,settings.customExtras).map(id=>catalog.find(p=>p.id===id));
+}
 export function parseChecklist(text){
  const groups=[];let current=null;
  for(const raw of String(text||'').split(/\r?\n/)){const line=raw.trim();if(!line)continue;const heading=line.match(/^\[([^\]]+)\]$/);if(heading){current={title:heading[1],items:[]};groups.push(current);}else{if(!current){current={title:'Agreed services',items:[]};groups.push(current);}current.items.push(line.replace(/^[•*-]\s*/,''));}}

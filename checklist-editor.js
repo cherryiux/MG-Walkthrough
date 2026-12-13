@@ -1,6 +1,6 @@
-import {TYPES,bedPolicyText} from './pricing.mjs?v=11';
-import {parseChecklist,checklistText,defaultChecklistText} from './catalog.mjs?v=11';
-import {checklistPdf,readyPdfButtons,savePdf,sharePdf} from './pdf-export.js?v=11';
+import {TYPES,bedPolicyText} from './pricing.mjs?v=12';
+import {parseChecklist,checklistText,defaultChecklistText} from './catalog.mjs?v=12';
+import {checklistPdf,readyPdfButtons,savePdf,sharePdf} from './pdf-export.js?v=12';
 
 export function initChecklistEditor(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape,dialog=$('includedDialog');
@@ -36,7 +36,7 @@ export function initChecklistEditor(ctx){
   else if(action==='save'||action==='apply'){
    if(groups.some(g=>!g.title.trim()||g.items.some(item=>!item.trim()))){$('checklistStatus').textContent='Fill in empty category names and tasks, or remove them before saving.';return;}
    if(action==='save'){if(ctx.saveOffice({...ctx.office(),settings:{...ctx.office().settings,checklists:{...ctx.office().settings.checklists,[type]:value()}}}))$('checklistStatus').textContent='Default saved for '+TYPES[type]+'.';}
-   else{ctx.mutate(()=>{const d=ctx.draft();if(d.cleanType!==type&&d.pricingMode==='auto')d.adjustmentCents=0;d.cleanType=type;d.scopeText=value();});dialog.close();ctx.message('Checklist applied to this quote.');}
+   else{if(type!==ctx.draft().cleanType&&!ctx.office().settings.enabledTypes.includes(type)){$('checklistStatus').textContent='Enable this cleaning type in Settings to use it on a quote.';return;}ctx.mutate(()=>{ctx.setCleaningType(type);ctx.draft().scopeText=value();});dialog.close();ctx.message('Checklist applied to this quote.');}
   }else if(action==='copy'){try{await navigator.clipboard.writeText(TYPES[type]+'\n\n'+value());$('checklistStatus').textContent='Checklist copied.';}catch{$('checklistStatus').textContent='Copy is unavailable in this browser.';}}
  });
  return {open};

@@ -1,9 +1,9 @@
-// MG Tally's editable model, calibrated to saved 93612 provider examples.
+// MG Est's editable model, calibrated to saved 93612 provider examples.
 // Standard reference: midpoint of New Star's $234–239 and Scrubhub's $280,
 // rounded to $260. Per-room weights and condition factors are our assumptions,
 // not published competitor per-room rates. A reference home is 3 bed / 2 bath,
 // with one kitchen and one living/dining area.
-export const DEFAULT_ROOMS={bedrooms:3,bathrooms:2,halfBaths:0,kitchens:1,living:1};
+export const DEFAULT_ROOMS={bedrooms:3,bathrooms:2,halfBaths:0,kitchens:1,living:1,dining:0};
 export function normalizeCustomRooms(raw){
  const out=[],ids=new Set();
  for(const room of Array.isArray(raw)?raw:[]){
@@ -13,7 +13,7 @@ export function normalizeCustomRooms(raw){
  }
  return out;
 }
-export function defaultRoomPricing(){return {setup:'50',bedrooms:'25',bathrooms:'40',halfBaths:'20',kitchens:'35',living:'20',multipliers:{standard:'1',deep:'1.55',move:'1.7',construction:''},condition:{light:'0.9',average:'1',heavy:'1.25'},roundTo:'5'};}
+export function defaultRoomPricing(){return {setup:'50',bedrooms:'25',bathrooms:'40',halfBaths:'20',kitchens:'35',living:'20',dining:'20',multipliers:{standard:'1',deep:'1.55',move:'1.7',construction:''},condition:{light:'0.9',average:'1',heavy:'1.25'},roundTo:'5'};}
 export function normalizeRoomPricing(raw){
  const out=defaultRoomPricing(),s=raw&&typeof raw==='object'?raw:{};
  for(const key of ['setup',...Object.keys(DEFAULT_ROOMS)])if(s[key]!==undefined&&Number.isFinite(Number(s[key]))&&Number(s[key])>=0&&Number(s[key])<=1000000&&String(s[key]).trim())out[key]=String(s[key]);
@@ -22,6 +22,19 @@ export function normalizeRoomPricing(raw){
  return out;
 }
 export function automaticBase(draft,settings){
+ settings=draft.quoteRules||settings;
+ const method=draft.pricingMethod||'room';
+ if(method==='hourly'||method==='area'){
+  const hourly=method==='hourly';
+  const rate=draft.unitRate||settings[hourly?'hourlyRates':'areaRates']?.[draft.cleanType]||'';
+  const units=Number(hourly?draft.hours:draft.squareFeet);
+  const team=hourly?Number(draft.teamSize):1;
+  const missing=[];
+  if(rate===''||!Number.isFinite(Number(rate))||Number(rate)<0||Number(rate)>1000000)missing.push(hourly?'Hourly rate':'Square-foot rate');
+  if(!Number.isFinite(units)||units<=0||units>(hourly?10000:10000000)||(!hourly&&!Number.isInteger(units)))missing.push(hourly?'Estimated hours':'Square feet');
+  if(!Number.isInteger(team)||team<1||team>100)missing.push('Team size');
+  return {amount:missing.length?null:Math.round(units*team*Number(rate)*100),missing,rate};
+ }
  const model=normalizeRoomPricing(settings.roomPricing),rooms=draft.rooms||{};
  let units=0,roomCount=0;const breakdown=[];
  for(const key of Object.keys(DEFAULT_ROOMS)){const count=Math.max(0,Number(rooms[key])||0);roomCount+=count;const amount=Math.round(Number(model[key])*100)*count;units+=amount;if(count)breakdown.push({key,count,amount});}

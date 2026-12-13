@@ -61,3 +61,16 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 @media(max-width:360px){.brand-logo{width:38px;height:30px}}
 
 @media print{html,body{background:white;margin:0!important}#app,dialog:not(#documentDialog),#documentDialog>.dialog-heading,.document-tools{display:none!important}#documentDialog{display:block!important;position:static!important;width:100%!important;max-width:none!important;max-height:none!important;height:auto!important;border:0!important;box-shadow:none!important;overflow:visible!important;background:white!important;margin:0!important;padding:0!important}#documentDialog::backdrop{display:none}.document-paper{padding:12px!important;margin:0!important;min-height:0;box-shadow:none}.invoice-table tr,.invoice-header,.bill-to,.invoice-totals,.document-section{break-inside:avoid}.invoice-table thead{display:table-header-group}a{text-decoration:none}@page{size:auto;margin:16mm}}
+
+/* Pricing choices use the same controls and palette as the walkthrough. */
+.quote-method {margin: 12px 0;}
+.quote-method .fields {margin-top: 10px;}
+.setting-check {display: flex; align-items: center; gap: 9px; min-height: 34px;}
+.setting-check input {width: 18px; height: 18px; flex: none; accent-color: var(--green);}
+.custom-extra-setting {border-block-start: 1px solid var(--line); padding-block: 14px;}
+.custom-extra-setting .fields {margin-bottom: 8px;}
+#minimumSettings {margin-top: 12px;}
+#unitSettings .scope, #cleaningSettings .scope {margin: 9px 0;}
+@media (max-width: 420px) {
+  #unitQuoteFields {grid-template-columns: repeat(2,minmax(0,1fr));}
+}
