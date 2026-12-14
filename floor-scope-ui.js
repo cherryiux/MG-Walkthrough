@@ -1,6 +1,6 @@
-import {FLOOR_TASKS,floorRoomCount} from './estimator.mjs?v=17';
-import {ROOMS,floorDescription,quantity} from './pricing.mjs?v=17';
-import {walkthroughRoomCounters} from './room-options.mjs?v=17';
+import {FLOOR_TASKS,floorRoomCount} from './estimator.mjs?v=18';
+import {ROOMS,floorDescription,quantity} from './pricing.mjs?v=18';
+import {walkthroughRoomCounters} from './room-options.mjs?v=18';
 
 export function initFloorScope({draft,settings,mutate,escape,priceInput}){
   const $=id=>document.getElementById(id);
@@ -13,7 +13,7 @@ export function initFloorScope({draft,settings,mutate,escape,priceInput}){
       <div class="dialog-heading"><h2 id="floorScopeTitle">Floors only</h2><button type="button" class="close" data-close aria-label="Close floor scope">×</button></div>
       <form id="floorScopeForm">
         <div class="dialog-body">
-          <p class="hint">Count each room once under Full clean or Floors only. Tap a number to enter a larger count.</p>
+          <p class="hint">Use Move to floors to switch a counted room in one tap. Use + or − to adjust individual counts.</p>
           <fieldset class="floor-task-options"><legend>Floor tasks</legend>
             ${Object.entries(FLOOR_TASKS).map(([id,label])=>`<label class="setting-check"><input type="checkbox" name="floorTask" value="${id}"> ${label}</label>`).join('')}
           </fieldset>
@@ -40,11 +40,28 @@ export function initFloorScope({draft,settings,mutate,escape,priceInput}){
     const value=quantity(input.value),counter=input.closest('.floor-counter');
     counter.querySelector('[data-floor-step="-1"]').disabled=value===0;
     counter.querySelector('[data-floor-step="1"]').disabled=value===10000;
+    const row=counter.closest('.floor-area-row');
+    const full=quantity(row.querySelector('[name^=full-]').value),floor=quantity(row.querySelector('[name^=floor-]').value);
+    const move=row.querySelector('[data-move-floor]');
+    const label=row.querySelector('.floor-room-label span').textContent;
+    move.hidden=full===0&&floor===0;
+    move.textContent=full?'Move to floors ›':'‹ Move to full';
+    move.setAttribute('aria-label',`Move ${label} to ${full?'floors only':'full cleaning'}`);
+    move.disabled=full+floor>10000;
   }
   fields.addEventListener('input',event=>{if(event.target.matches('input'))updateSteps(event.target);});
   fields.addEventListener('click',event=>{
-    const button=event.target.closest('[data-floor-step]');
+    const button=event.target.closest('[data-floor-step],[data-move-floor]');
     if(!button)return;
+    if(button.hasAttribute('data-move-floor')){
+      const row=button.closest('.floor-area-row');
+      const full=row.querySelector('[name^=full-]'),floor=row.querySelector('[name^=floor-]');
+      const fullCount=quantity(full.value),floorCount=quantity(floor.value);
+      full.value=fullCount?0:floorCount;
+      floor.value=fullCount?fullCount+floorCount:0;
+      updateSteps(full);updateSteps(floor);
+      return;
+    }
     const input=button.closest('.floor-counter').querySelector('input');
     input.value=quantity(quantity(input.value)+Number(button.dataset.floorStep));
     updateSteps(input);
@@ -52,9 +69,12 @@ export function initFloorScope({draft,settings,mutate,escape,priceInput}){
   $('floorScopeButton').addEventListener('click',()=>{
     const d=draft(),byRoom=!d.pricingMethod||d.pricingMethod==='room';
     areas=walkthroughRoomCounters(d,settings().roomCounters);
-    fields.innerHTML=areas.map(({id,name,count},index)=>
-      `<div class="floor-area-row"><span>${escape(name)}</span>${countInput(name,'full',index,count)}${countInput(name,'floor',index,d.floorRooms?.[id]??0)}</div>`
-    ).join('')||'<p class="hint">Add a room or show a room counter to select floor work.</p>';
+    fields.innerHTML=areas.map(({id,name,count},index)=>{
+      const floors=d.floorRooms?.[id]??0;
+      return `<div class="floor-area-row"><div class="floor-room-label"><span>${escape(name)}</span>
+        <button type="button" class="text-button" data-move-floor aria-label="Move ${escape(name)} to ${count?'floors only':'full cleaning'}" ${count||floors?'':'hidden'} ${count+floors>10000?'disabled':''}>${count?'Move to floors ›':'‹ Move to full'}</button>
+        </div>${countInput(name,'full',index,count)}${countInput(name,'floor',index,floors)}</div>`;
+    }).join('')||'<p class="hint">Add a room or show a room counter to select floor work.</p>';
     const tasks=d.floorTasks?.length?d.floorTasks:['sweep','mop'];
     form.querySelectorAll('[name=floorTask]').forEach(input=>input.checked=tasks.includes(input.value));
     const defaultRate=d.quoteRules?.floorRoomRate||settings().quoteDefaults.floorRoomRate;

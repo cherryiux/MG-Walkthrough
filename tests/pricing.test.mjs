@@ -18,6 +18,25 @@ test('oven condition rates preserve the earlier average and saved line prices',(
   assert.equal(normalizeRecords([estimate])[0].calculation.total,22500);
 });
 
+test('dishes have their own condition rates and retain a previous custom preset and quoted price',()=>{
+  const old=normalizeSettings({
+    customExtras:[{id:'extra-dishes',name:'Dishes'}],extraOrder:['extra-dishes','fridge'],extraPrices:{'extra-dishes':'24'},
+    hiddenExtras:['extra-dishes'],documentOptions:{offerExtras:true,optionalExtraExclusions:['extra-dishes']}
+  });
+  assert.equal(old.customExtras.length,0);
+  assert.equal(old.extraOrder[0],'dishes');
+  assert.deepEqual(old.hiddenExtras,['dishes']);
+  assert.deepEqual(old.documentOptions.optionalExtraExclusions,['dishes']);
+  assert.deepEqual(['light','average','heavy'].map(condition=>extraRate(old,'dishes',condition)),['','24','']);
+  const updated=normalizeSettings({...old,dishesConditionPrices:{light:0,heavy:40}});
+  assert.deepEqual(['light','average','heavy'].map(condition=>extraRate(updated,'dishes',condition)),['0','24','40']);
+  const quote={...fresh(),client:'Dish test',basePrice:'200',frequency:'two',extras:[{id:'old',presetId:'extra-dishes',name:'Dishes',quantity:1,price:'18'}]};
+  const snapshot=normalizeRecords([makeDocument(quote,updated,'estimate','EST-DISH','dish')])[0];
+  assert.equal(snapshot.draft.extras[0].presetId,'dishes');
+  assert.equal(snapshot.draft.extras[0].condition,'');
+  assert.equal(snapshot.calculation.total,19800);
+});
+
 test('frequency discounts apply only to cleaning, leaving fridge, windows and custom items at full price',()=>{
   const d={...fresh(),basePrice:'200',counts:{windows:2,blinds:3},windowPrice:'10',custom:[{id:'blinds',name:'Blinds',price:'5'}],extras:[{id:'fridge',name:'Inside fridge',quantity:1,price:'60',condition:'average'}]};
   for(const [frequency,total,discount] of [['once',29500,0],['four',28500,1000],['two',27500,2000],['weekly',26500,3000]]){

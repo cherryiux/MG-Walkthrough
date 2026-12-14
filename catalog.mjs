@@ -1,8 +1,9 @@
-import {SERVICE_CHECKLISTS} from './service-checklists.mjs?v=17';
+import {SERVICE_CHECKLISTS} from './service-checklists.mjs?v=18';
 export {SERVICE_CHECKLISTS};
 export const EXTRA_PRESETS=[
  {id:'fridge',name:'Inside fridge',unit:'per fridge',icon:'▤'},
  {id:'oven',name:'Inside oven',unit:'per oven',icon:'▣'},
+ {id:'dishes',name:'Dishes',unit:'per job',icon:'◉'},
  {id:'interiorWindows',name:'Interior windows',unit:'per window',icon:'▥'},
  {id:'exteriorWindows',name:'Exterior windows',unit:'per window',icon:'▦'},
  {id:'windowSills',name:'Window sills / seals',unit:'per window',icon:'▱'},
@@ -20,6 +21,7 @@ export const WINDOW_SERVICES=[
  {id:'windowSills',name:'Sills / seals / tracks'}
 ];
 export const isWindowExtra=extra=>WINDOW_SERVICES.some(service=>service.id===extra.presetId);
+export const isDishesName=name=>/^dishes$/i.test(name.trim());
 const shared={
  'All rooms':['Dust accessible surfaces','Remove reachable cobwebs','Vacuum and mop suitable floors','Empty small waste bins'],
  'Kitchen':['Clean counters and backsplash','Clean sink and faucet','Wipe appliance exteriors','Clean stovetop'],

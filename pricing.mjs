@@ -1,17 +1,18 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras} from './catalog.mjs?v=17';
-import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=17';
-import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=17';
-import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions} from './quote-rules.mjs?v=17';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName} from './catalog.mjs?v=18';
+import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=18';
+import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=18';
+import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions} from './quote-rules.mjs?v=18';
 export {CLEANING_TYPES as TYPES,FREQUENCIES};
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 const TYPES = CLEANING_TYPES;
 export const ROOMS = ROOM_NAMES;
 export const CONDITIONS = {light:'Light',average:'Average',heavy:'Heavy'};
-export function hasApplianceRates(id){return id==='fridge'||id==='oven';}
+export function hasConditionRates(id){return id==='fridge'||id==='oven'||id==='dishes';}
 export function extraRate(settings,id,condition='average'){
   if(id==='fridge')return settings.fridge?.[condition]??'';
   if(id==='oven'&&condition!=='average')return settings.ovenConditionPrices?.[condition]??'';
+  if(id==='dishes'&&condition!=='average')return settings.dishesConditionPrices?.[condition]??'';
   return settings.extraPrices[id]??'';
 }
 export const ROUNDING={nearest10:'Nearest $10',none:'Exact amount',down10:'Round down to $10',up10:'Round up to $10'};
@@ -79,7 +80,10 @@ export function migrate(raw) {
   const extraIds=new Set();
   for(const item of (Array.isArray(source.extras)?source.extras:[])) {
     if(!item || typeof item.id!=='string' || !item.id || extraIds.has(item.id) || typeof item.name!=='string' || !item.name.trim()) continue;
-    extraIds.add(item.id);out.extras.push({id:item.id,name:item.name,presetId:EXTRA_PRESETS.some(p=>p.id===item.presetId)||typeof item.presetId==='string'&&/^extra-[\w-]{1,80}$/.test(item.presetId)?item.presetId:'',condition:Object.hasOwn(CONDITIONS,item.condition)?item.condition:'',quantity:quantity(item.quantity),price:cents(item.price)===null?'':String(item.price)});
+    const customPreset=typeof item.presetId==='string'&&/^extra-[\w-]{1,80}$/.test(item.presetId);
+    const knownPreset=customPreset||EXTRA_PRESETS.some(preset=>preset.id===item.presetId);
+    const presetId=customPreset&&isDishesName(item.name)?'dishes':knownPreset?item.presetId:'';
+    extraIds.add(item.id);out.extras.push({id:item.id,name:item.name,presetId,condition:Object.hasOwn(CONDITIONS,item.condition)?item.condition:'',quantity:quantity(item.quantity),price:cents(item.price)===null?'':String(item.price)});
   }
   if(typeof source.documentId==='string') out.documentId=source.documentId;
   if(typeof source.clientId==='string') out.clientId=source.clientId;
@@ -93,8 +97,11 @@ export function normalizeSettings(raw) {
   defaults.checklistVersion=1;
   defaults.roundingMode=Object.hasOwn(ROUNDING,s.roundingMode)?s.roundingMode:'nearest10';
   defaults.customExtras=normalizeCustomExtras(s.customExtras);
-  defaults.extraOrder=normalizeExtraOrder(s.extraOrder,defaults.customExtras);
-  defaults.hiddenExtras=Array.isArray(s.hiddenExtras)?[...new Set(s.hiddenExtras.filter(id=>defaults.extraOrder.includes(id)))]:[];
+  const previousDishesIds=defaults.customExtras.filter(preset=>isDishesName(preset.name)).map(preset=>preset.id);
+  defaults.customExtras=defaults.customExtras.filter(preset=>!previousDishesIds.includes(preset.id));
+  const replaceDishesIds=ids=>Array.isArray(ids)?ids.map(id=>previousDishesIds.includes(id)?'dishes':id):ids;
+  defaults.extraOrder=normalizeExtraOrder(replaceDishesIds(s.extraOrder),defaults.customExtras);
+  defaults.hiddenExtras=Array.isArray(s.hiddenExtras)?[...new Set(replaceDishesIds(s.hiddenExtras).filter(id=>defaults.extraOrder.includes(id)))]:[];
   defaults.enabledTypes=Object.keys(TYPES).filter(type=>!Array.isArray(s.enabledTypes)||s.enabledTypes.includes(type));
   if(!defaults.enabledTypes.length)defaults.enabledTypes=['standard'];
   for(const preset of defaults.customExtras)defaults.extraPrices[preset.id]='';
@@ -105,13 +112,18 @@ export function normalizeSettings(raw) {
   defaults.quoteDefaults=normalizeQuoteRules(s.quoteDefaults);
   defaults.professionalMode=s.professionalMode===true;
   defaults.documentOptions=documentOptions(s.documentOptions);
+  defaults.documentOptions.optionalExtraExclusions=[...new Set(replaceDishesIds(defaults.documentOptions.optionalExtraExclusions))];
   for(const k of Object.keys(CONDITIONS)) if(s.fridge && Object.hasOwn(s.fridge,k)) defaults.fridge[k]=cents(s.fridge[k])===null?'':String(s.fridge[k]);
-  defaults.ovenConditionPrices=Object.fromEntries(['light','heavy'].map(condition=>{
-    const rate=s.ovenConditionPrices?.[condition];
-    return [condition,cents(rate)===null?'':String(rate)];
-  }));
+  for(const key of ['ovenConditionPrices','dishesConditionPrices']){
+    defaults[key]=Object.fromEntries(['light','heavy'].map(condition=>{
+      const rate=s[key]?.[condition];
+      return [condition,cents(rate)===null?'':String(rate)];
+    }));
+  }
   for(const k of ['oven','window']) defaults[k]=cents(s[k])===null?'':String(s[k]);
   for(const key of Object.keys(defaults.extraPrices))if(s.extraPrices&&Object.hasOwn(s.extraPrices,key))defaults.extraPrices[key]=cents(s.extraPrices[key])===null?'':String(s.extraPrices[key]);
+  const previousDishesId=previousDishesIds.find(id=>cents(s.extraPrices?.[id])!==null);
+  if(previousDishesId&&!Object.hasOwn(s.extraPrices||{},'dishes'))defaults.extraPrices.dishes=String(s.extraPrices[previousDishesId]);
   if(!s.extraPrices||!Object.hasOwn(s.extraPrices,'bedMaking'))defaults.extraPrices.bedMaking=cents(s.bedPolicy?.extraPrice)===null?'':String(s.bedPolicy.extraPrice);
   if(!s.extraPrices||!Object.hasOwn(s.extraPrices,'oven'))defaults.extraPrices.oven=defaults.oven;
   defaults.oven=defaults.extraPrices.oven;

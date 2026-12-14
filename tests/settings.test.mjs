@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,migrate,calculate,roundedTotal,normalizeSettings,normalizeRecords,makeDocument} from '../pricing.mjs';
 import {SERVICE_CHECKLISTS,defaultChecklistText,parseChecklist,normalizeExtraOrder,EXTRA_PRESETS} from '../catalog.mjs';
-import {setWindowCounts} from '../window-services.mjs';
+import {setWindowCounts,suggestedWindowCount,windowCountForService} from '../window-services.mjs';
 import {saveClient,loadClient} from '../clients.mjs';
 
 test('rounding uses the final discounted visit total with the requested midpoint rule',()=>{
@@ -23,11 +23,15 @@ test('one window count applies once to selected services and preserves rate over
  const d=fresh(),rates={interiorWindows:'7',windowSills:'3',exteriorWindows:'7'};let id=0;
  setWindowCounts(d,['interiorWindows','windowSills'],20,rates,()=>String(++id));
  assert.equal(d.extras.length,2);assert.equal(calculate({...d,basePrice:'0',roundingMode:'none'}).extras,20000);
+ assert.equal(suggestedWindowCount(d),20);
  d.extras[0].price='8';setWindowCounts(d,['interiorWindows','windowSills','exteriorWindows'],20,rates,()=>String(++id));
  assert.equal(d.extras.length,3);assert.equal(d.extras[0].price,'8');assert.equal(calculate({...d,basePrice:'0'}).extras,36000);
  setWindowCounts(d,['windowSills'],0,rates,()=>String(++id));assert.equal(d.extras.length,2);assert.equal(d.windowRates.windowSills,'3');
  d.extras.push({...d.extras[0],id:'different-rate',price:'9'});const snapshot=JSON.stringify(d);
+ assert.equal(windowCountForService(d,'interiorWindows'),40);
  assert.throws(()=>setWindowCounts(d,['exteriorWindows','interiorWindows'],5,rates,()=>String(++id)),/multiple saved rates/);assert.equal(JSON.stringify(d),snapshot);
+ const outside=fresh();setWindowCounts(outside,['exteriorWindows'],8,rates,()=>String(++id));
+ assert.equal(suggestedWindowCount(outside),8);
 });
 test('PDF checklist defaults retain all supplied groups and tasks, including exclusions and preparation',()=>{
  for(const [type,count] of Object.entries({standard:43,deep:38,move:57,construction:10})){

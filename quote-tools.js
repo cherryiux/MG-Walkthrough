@@ -1,7 +1,7 @@
-import {WINDOW_SERVICES,isWindowExtra} from './catalog.mjs?v=17';
-import {setWindowCounts} from './window-services.mjs?v=17';
-import {automaticBase,DEFAULT_ROOMS,normalizeRoomPricing} from './estimator.mjs?v=17';
-import {ROOMS,money,cents,quantity,roomDescriptions} from './pricing.mjs?v=17';
+import {WINDOW_SERVICES,isWindowExtra} from './catalog.mjs?v=18';
+import {setWindowCounts,suggestedWindowCount,validateWindowCountTargets,windowCountForService} from './window-services.mjs?v=18';
+import {automaticBase,DEFAULT_ROOMS,normalizeRoomPricing} from './estimator.mjs?v=18';
+import {ROOMS,money,cents,quantity,roomDescriptions} from './pricing.mjs?v=18';
 
 export function initQuoteTools(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
@@ -12,7 +12,24 @@ export function initQuoteTools(ctx){
  document.querySelector('#notesDetails .disclosure-body').prepend(oldScope);
  $('basePrice').closest('.pricing-fields').insertAdjacentHTML('afterend','<div class="auto-price-controls"><p id="autoPriceHint" class="hint"></p><div class="button-row"><button type="button" class="text-button" data-action="autoPrice" id="autoPriceButton">Use calculated price</button><button type="button" class="text-button" data-action="fixedPrice" id="fixedPriceButton">Use a fixed quote</button></div></div>');
  $('basePrice').previousElementSibling?.setAttribute('aria-hidden','true');
- const extras=$('extraPresets').closest('.card');$('tallyDetails').insertAdjacentHTML('beforebegin','<details class="scope window-panel" id="windowPanel"><summary>Window tally <span id="windowServiceCount">0 services</span></summary><div class="disclosure-body"><p class="hint">Count each requested service. Glass and sills/seals have separate prices.</p><div class="window-bulk"><div class="window-bulk-heading"><label for="windowBulkCount">Count once, apply to selected services</label><button type="button" class="text-button" data-action="copyInsideCount">Use inside count</button></div><div class="add-row"><input id="windowBulkCount" type="number" inputmode="numeric" min="0" max="10000" step="1" value="0" aria-label="Window count to apply"><button type="button" class="btn secondary" data-action="applyWindowCount">Apply count</button></div><div class="window-bulk-choices"><label><input type="checkbox" data-bulk-service="interiorWindows" checked> Inside</label><label><input type="checkbox" data-bulk-service="windowSills"> Sills / seals</label><label><input type="checkbox" data-bulk-service="exteriorWindows"> Outside</label></div><p id="windowBulkStatus" class="hint" role="status">Apply sets the count; it does not add the same windows twice.</p></div><div id="windowRows"></div><div id="legacyWindowRows"></div></div></details>');
+ $('tallyDetails').insertAdjacentHTML('beforebegin',`
+  <details class="scope window-panel" id="windowPanel">
+   <summary>Window tally <span id="windowServiceCount">0 services</span></summary>
+   <div class="disclosure-body">
+    <div class="window-bulk">
+     <label for="windowBulkCount">Shared window count</label>
+     <div class="window-bulk-controls">
+      <button type="button" class="step" data-action="stepSharedWindows" data-delta="-1" aria-label="Subtract one from shared window count">−</button>
+      <input id="windowBulkCount" type="number" inputmode="numeric" min="0" max="10000" step="1" value="0">
+      <button type="button" class="step plus" data-action="stepSharedWindows" data-delta="1" aria-label="Add one to shared window count">+</button>
+      <button type="button" class="btn secondary" data-action="applyWindowCount">Apply count</button>
+     </div>
+     <div class="window-bulk-choices"><label><input type="checkbox" data-bulk-service="interiorWindows" checked> Inside</label><label><input type="checkbox" data-bulk-service="windowSills"> Sills / seals</label><label><input type="checkbox" data-bulk-service="exteriorWindows"> Outside</label></div>
+     <p id="windowBulkStatus" class="hint" role="status">Count here or on a service row. Apply sets the count for the checked services.</p>
+    </div>
+    <div id="windowRows"></div><div id="legacyWindowRows"></div>
+   </div>
+  </details>`);
  $('tallyDetails').querySelector('summary').innerHTML='Other counted items <span id="tallyCount"></span>';
  $('standard').hidden=true;
  $('mobileTotal').insertAdjacentHTML('afterend','<span id="mobilePriceNote" class="mobile-price-note"></span>');
@@ -21,6 +38,42 @@ export function initQuoteTools(ctx){
  $('roomRateFields').insertAdjacentHTML('afterend',`<div id="floorRateSettings"><label for="defaultFloorRoomRate">Floors-only price per room</label>${ctx.priceInput('id="defaultFloorRoomRate" name="floorRoomRate"','','Set rate')}<p class="hint">Used for new room-priced quotes. Floors-only rooms use this flat rate before the visit discount and final rounding. The base charge applies once.</p></div>`);
  document.querySelector('.editor').insertAdjacentHTML('afterbegin','<p class="notice" id="legacyJobMode" hidden>This saved quote has no house-cleaning charge. <button type="button" class="text-button" data-action="restoreHouse">Add home cleaning</button></p>');
  let modeWasWindows=null;
+ const windowBulk={draft:null,source:null,edited:false};
+ const sharedCount=$('windowBulkCount');
+ const sharedStatus=$('windowBulkStatus');
+ const sharedHelp=sharedStatus.textContent;
+ function updateSharedButtons(){
+  const count=quantity(sharedCount.value);
+  for(const button of document.querySelectorAll('[data-action=stepSharedWindows]'))button.disabled=Number(button.dataset.delta)<0?count===0:count===10000;
+ }
+ function setSharedCount(count){
+  sharedCount.value=quantity(count);
+  updateSharedButtons();
+  sharedStatus.textContent=sharedHelp;
+ }
+ function applySharedCount(){
+  const ids=Array.from(document.querySelectorAll('[data-bulk-service]:checked:not(:disabled)'),input=>input.dataset.bulkService);
+  if(!ids.length||sharedCount.value===''||!sharedCount.checkValidity()){
+   sharedStatus.textContent='Enter a whole count and select at least one service.';
+   return;
+  }
+  try{
+   const d=ctx.draft(),count=Number(sharedCount.value);
+   validateWindowCountTargets(d,ids);
+   windowBulk.edited=false;
+   windowBulk.source=ids.includes(windowBulk.source)?windowBulk.source:ids[0];
+   if(ids.some(id=>windowCountForService(d,id)!==count)){
+    ctx.mutate(()=>setWindowCounts(d,ids,count,ctx.office().settings.extraPrices,ctx.uid));
+   }
+   sharedStatus.textContent='Count applied to the checked services.';
+  }catch(error){sharedStatus.textContent=error.message;}
+ }
+ sharedCount.addEventListener('input',()=>{
+  windowBulk.edited=true;
+  updateSharedButtons();
+  sharedStatus.textContent=sharedHelp;
+ });
+ sharedCount.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();applySharedCount();}});
  function rateFor(id){return Object.hasOwn(ctx.draft().windowRates,id)?ctx.draft().windowRates[id]:ctx.office().settings.extraPrices[id];}
  function controls(service,extra,index){const id=extra?.id,count=extra?quantity(extra.quantity):0,rate=extra?.price??rateFor(service.id),suffix=id||service.id,label=service.name+(index>0?' · saved rate '+(index+1):'');return `<div class="window-row"><button type="button" class="counter-label" data-action="windowCount" data-kind="${service.id}" ${id?`data-id="${e(id)}"`:''} data-delta="1">${e(label)}<small>Tap to add 1</small></button><div class="counter-controls"><button type="button" class="step" data-action="windowCount" data-kind="${service.id}" ${id?`data-id="${e(id)}"`:''} data-delta="-1" aria-label="Subtract one ${e(label)}" ${!count?'disabled':''}>−</button><span class="counter-number">${count}</span><button type="button" class="step plus" data-action="windowCount" data-kind="${service.id}" ${id?`data-id="${e(id)}"`:''} data-delta="1" aria-label="Add one ${e(label)}">+</button></div><div class="unit-price"><label for="window-rate-${e(suffix)}">Price each</label>${ctx.priceInput(`id="window-rate-${e(suffix)}" ${id?`data-extra="${e(id)}" data-prop="price"`:`data-window-rate="${service.id}"`}`,rate)}</div></div>`;}
  function renderWindows(){const d=ctx.draft();$('windowRows').innerHTML=WINDOW_SERVICES.map(service=>{const entries=d.extras.filter(x=>x.presetId===service.id);return entries.length?entries.map((extra,index)=>controls(service,extra,index)).join(''):ctx.office().settings.hiddenExtras.includes(service.id)?'':controls(service,null,0);}).join('');
@@ -33,6 +86,17 @@ export function initQuoteTools(ctx){
   $('windowPanel').hidden=document.querySelector('.window-bulk').hidden&&!d.extras.some(isWindowExtra)&&!quantity(d.counts.windows);
   $('legacyWindowRows').innerHTML=quantity(d.counts.windows)?`<div class="legacy-window-note"><p class="hint">Previous unclassified window count · kept at its original price. These are already counted below.</p>${ctx.tallyRow('windows','Previous window tally',d.windowPrice)}</div>`:'';
   $('windowServiceCount').textContent=(d.extras.filter(isWindowExtra).reduce((sum,x)=>sum+quantity(x.quantity),0)+quantity(d.counts.windows))+' service counts';
+  if(windowBulk.draft!==d){
+   windowBulk.draft=d;
+   windowBulk.source=null;
+   windowBulk.edited=false;
+   sharedStatus.textContent=sharedHelp;
+  }
+  if(!windowBulk.edited){
+   const count=windowBulk.source?windowCountForService(d,windowBulk.source):suggestedWindowCount(d);
+   if(sharedCount.value!==String(count))setSharedCount(count);
+  }
+  updateSharedButtons();
  }
  function renderSummary(){const d=ctx.draft(),auto=automaticBase(d,ctx.office().settings);$('houseCleaningCard').hidden=d.windowsOnly;oldScope.hidden=d.windowsOnly;
   $('legacyJobMode').hidden=!d.windowsOnly;
@@ -48,12 +112,36 @@ export function initQuoteTools(ctx){
  $('basePrice').addEventListener('blur',()=>{$('basePrice').value=ctx.draft().basePrice;});
  document.addEventListener('click',event=>{const button=event.target.closest('[data-action]');if(!button)return;const {action,id}=button.dataset;
   if(action==='restoreHouse')ctx.mutate(()=>ctx.draft().windowsOnly=false);
-  else if(action==='copyInsideCount'){$('windowBulkCount').value=ctx.draft().extras.filter(x=>x.presetId==='interiorWindows').reduce((sum,x)=>sum+quantity(x.quantity),0);$('windowBulkStatus').textContent='Inside count copied. Select the services you want, then Apply count.';}
-  else if(action==='applyWindowCount'){const ids=[...document.querySelectorAll('[data-bulk-service]:checked:not(:disabled)')].map(x=>x.dataset.bulkService),field=$('windowBulkCount');if(!ids.length||!field.value||!field.checkValidity()){$('windowBulkStatus').textContent='Enter a whole count and select at least one service.';return;}try{const d=ctx.draft();for(const id of ids)if(d.extras.filter(x=>x.presetId===id).length>1)throw new Error('Multiple saved rates: adjust those rows separately to keep their prices.');ctx.mutate(()=>setWindowCounts(d,ids,field.value,ctx.office().settings.extraPrices,ctx.uid));$('windowBulkStatus').textContent='Count applied to the selected services.';}catch(error){$('windowBulkStatus').textContent=error.message;}}
+  else if(action==='stepSharedWindows'){
+   setSharedCount(quantity($('windowBulkCount').value)+Number(button.dataset.delta));
+   windowBulk.edited=true;
+  }
+  else if(action==='applyWindowCount')applySharedCount();
   else if(action==='clearRooms')ctx.mutate(()=>{const d=ctx.draft();for(const key of Object.keys(ROOMS))d.rooms[key]=0;for(const room of d.customRooms)room.count=0;d.floorRooms={};});
   else if(action==='autoPrice')ctx.mutate(()=>{ctx.draft().pricingMode='auto';ctx.draft().adjustmentCents=0;});
   else if(action==='fixedPrice')ctx.mutate(()=>{ctx.draft().pricingMode='manual';ctx.draft().adjustmentCents=0;});
-  else if(action==='windowCount'){const service=WINDOW_SERVICES.find(x=>x.id===button.dataset.kind);if(!service)return;ctx.mutate(()=>{const d=ctx.draft();let extra=id?d.extras.find(x=>x.id===id):d.extras.find(x=>x.presetId===service.id);if(!extra&&Number(button.dataset.delta)>0){extra={id:ctx.uid(),name:service.name,presetId:service.id,condition:'',quantity:0,price:rateFor(service.id)};d.extras.push(extra);}if(extra){const next=quantity(extra.quantity+Number(button.dataset.delta));if(next===0){d.windowRates[service.id]=extra.price;d.extras=d.extras.filter(x=>x.id!==extra.id);}else extra.quantity=next;}});}
+  else if(action==='windowCount'){
+   const service=WINDOW_SERVICES.find(x=>x.id===button.dataset.kind);
+   if(!service)return;
+   windowBulk.source=service.id;
+   windowBulk.edited=false;
+   ctx.mutate(()=>{
+    const d=ctx.draft();
+    let extra=id?d.extras.find(x=>x.id===id):d.extras.find(x=>x.presetId===service.id);
+    const delta=Number(button.dataset.delta);
+    if(!extra&&delta>0){
+     extra={id:ctx.uid(),name:service.name,presetId:service.id,condition:'',quantity:0,price:rateFor(service.id)};
+     d.extras.push(extra);
+    }
+    if(!extra)return;
+    const next=quantity(extra.quantity+delta);
+    if(next===0){
+     d.windowRates[service.id]=extra.price;
+     d.extras=d.extras.filter(x=>x.id!==extra.id);
+    }else extra.quantity=next;
+   });
+   sharedStatus.textContent=sharedHelp;
+  }
  });
  return {
   render(){renderWindows();renderSummary();},renderSummary,

@@ -1,7 +1,7 @@
-import {initChecklistEditor} from './checklist-editor.js?v=17';
-import {MARKET} from './catalog.mjs?v=17';
-import {clientMatches,loadClient,saveClient,searchKey} from './clients.mjs?v=17';
-import {TYPES,FREQUENCIES,calculate,money,cents} from './pricing.mjs?v=17';
+import {initChecklistEditor} from './checklist-editor.js?v=18';
+import {MARKET} from './catalog.mjs?v=18';
+import {clientMatches,loadClient,saveClient,searchKey} from './clients.mjs?v=18';
+import {TYPES,FREQUENCIES,calculate,money,cents} from './pricing.mjs?v=18';
 
 export function initFeatures(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
@@ -10,7 +10,6 @@ export function initFeatures(ctx){
  document.querySelector('.client-card').insertAdjacentHTML('beforeend','<div id="clientSuggestions" class="client-suggestions" role="listbox" aria-label="Saved clients" hidden></div><p id="clientAgreementHint" class="hint" hidden></p>');
  document.querySelector('#clientDialog .dialog-footer').insertAdjacentHTML('afterbegin','<button type="button" class="btn secondary" data-action="saveClient" id="saveClientButton">Save client profile</button>');
  document.querySelector('#clientDialog .dialog-body').insertAdjacentHTML('beforeend','<p class="hint">Save this client to remember the agreed price, frequency, extras, scope, address, and notes on this device. Changing a quote does not update the saved agreement until you save it.</p>');
- $('cleanTypes').insertAdjacentHTML('afterend','<div class="cleaning-tools"><button type="button" class="included-button" data-action="included">What’s included? <span aria-hidden="true">›</span></button><button type="button" class="text-button" data-action="market">Local prices</button></div>');
  $('dialogs').insertAdjacentHTML('beforeend',`
  <dialog id="clientsDialog" class="wide-dialog"><div class="dialog-heading"><h2>Client book</h2><button type="button" class="close" data-close aria-label="Close client book">×</button></div><div class="dialog-body"><label for="clientSearch">Find a client or address</label><input id="clientSearch" type="search" placeholder="Name, phone, or address"><div id="clientList"></div><p class="hint">Profiles and agreements are saved only in this browser. Export a backup from Saved before clearing browser data or changing devices.</p></div></dialog>
  <dialog id="includedDialog" class="wide-dialog"></dialog>
@@ -46,7 +45,6 @@ export function initFeatures(ctx){
   }
   else if(action==='loadClient')loadAgreement(id);
   else if(action==='deleteClient'){const profile=ctx.office().clients.find(p=>p.id===id);if(profile&&confirm('Delete this saved client profile? Saved invoices and estimates will remain.')){if(ctx.saveOffice({...ctx.office(),clients:ctx.office().clients.filter(p=>p.id!==id)})){if(ctx.draft().clientId===id){ctx.draft().clientId=null;ctx.persist();}renderClients();renderHints();}}}
-  else if(action==='included')checklistUI.open();
   else if(action==='prices')ctx.showSettings('order');
   else if(action==='market'){$('marketZip').value=ctx.office().settings.marketZip;$('marketType').value=ctx.draft().cleanType;renderMarket();$('marketDialog').showModal();}
  });
@@ -54,7 +52,7 @@ export function initFeatures(ctx){
   loadAgreement,
   openClients(){renderClients();$('clientsDialog').showModal();},
   openMarket(){document.querySelector('[data-action="market"]').click();},
-  openChecklist(){checklistUI.open(true);},
+  openChecklist(defaults=false){checklistUI.open(defaults);},
   render(){renderHints();hideSuggestions();if($('clientsDialog').open)renderClients();},
   renderSummary:renderHints
  };

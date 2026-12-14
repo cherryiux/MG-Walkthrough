@@ -1,20 +1,20 @@
-import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasApplianceRates,extraRate} from './pricing.mjs?v=17';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog} from './catalog.mjs?v=17';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=17';
-import {initQuoteTools} from './quote-tools.js?v=17';
-import {normalizeOffice} from './clients.mjs?v=17';
-import {initFeatures} from './features.js?v=17';
-import {initWorkspaceUI} from './workspace-ui.js?v=17';
-import {customerDocumentMarkup,customerDocumentText,documentScope} from './customer-documents.mjs?v=17';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument} from './pdf-export.js?v=17';
-import {initServiceOptions} from './service-options.js?v=17';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=17';
-import {moveBedChargeToExtras} from './legacy-beds.mjs?v=17';
-import {availableFrequencies,captureQuoteRules,discountPercent} from './quote-rules.mjs?v=17';
-import {initQuoteSettings} from './quote-settings-ui.js?v=17';
-import {initExtraSettings} from './extras-settings-ui.js?v=17';
-import {initFloorScope} from './floor-scope-ui.js?v=17';
-import {initRoomCounterSettings} from './room-counter-settings.js?v=17';
+import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=18';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog} from './catalog.mjs?v=18';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=18';
+import {initQuoteTools} from './quote-tools.js?v=18';
+import {normalizeOffice} from './clients.mjs?v=18';
+import {initFeatures} from './features.js?v=18';
+import {initWorkspaceUI} from './workspace-ui.js?v=18';
+import {customerDocumentMarkup,customerDocumentText,documentScope} from './customer-documents.mjs?v=18';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument} from './pdf-export.js?v=18';
+import {initServiceOptions} from './service-options.js?v=18';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=18';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=18';
+import {availableFrequencies,captureQuoteRules,discountPercent} from './quote-rules.mjs?v=18';
+import {initQuoteSettings} from './quote-settings-ui.js?v=18';
+import {initExtraSettings} from './extras-settings-ui.js?v=18';
+import {initFloorScope} from './floor-scope-ui.js?v=18';
+import {initRoomCounterSettings} from './room-counter-settings.js?v=18';
 let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null,roomCounterSettings=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
@@ -92,8 +92,8 @@ function renderCounters(){
   $('tallyCount').textContent='('+draft.custom.reduce((sum,item)=>sum+quantity(draft.counts[item.id]),0)+')';
 }
 function renderExtras(){
-  $('extraPresets').innerHTML=orderedExtras(office.settings).filter(p=>!isWindowExtra({presetId:p.id})&&!office.settings.hiddenExtras.includes(p.id)).map(p=>{const rate=extraRate(office.settings,p.id),amount=cents(rate);return `<button class="extra-add" type="button" data-action="${['fridge','oven'].includes(p.id)?p.id:'presetExtra'}" data-preset="${p.id}"><span class="extra-icon" aria-hidden="true">${p.icon}</span><span>${escape(p.name)}<small>${amount===null?'Set default':(hasApplianceRates(p.id)?'Average ':'')+money(amount)+(p.unit==='per window'?' / window':'')}</small></span><span aria-hidden="true">+</span></button>`;}).join('');
-  $('extras').innerHTML=draft.extras.filter(e=>!isWindowExtra(e)).map(e=>`<div class="extra-card"><div class="extra-card-head"><strong>${escape(e.name)}</strong><button type="button" class="remove" data-action="removeExtra" data-id="${escape(e.id)}" aria-label="Remove ${escape(e.name)}">Remove</button></div><div class="fields ${(hasApplianceRates(e.presetId)||e.condition)?'three':'two'}">${(hasApplianceRates(e.presetId)||e.condition)?`<div><label for="condition-${escape(e.id)}">Condition</label><select id="condition-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="condition">${e.condition?'':'<option value="" disabled selected>Saved rate</option>'}${Object.entries(CONDITIONS).map(([k,v])=>`<option value="${k}" ${e.condition===k?'selected':''}>${v}</option>`).join('')}</select></div>`:''}<div><label for="quantity-${escape(e.id)}">Qty</label><input id="quantity-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="quantity" type="number" min="1" max="10000" step="1" inputmode="numeric" value="${e.quantity}"></div><div><label for="price-${escape(e.id)}">${EXTRA_PRESETS.find(p=>p.id===e.presetId)?.unit==='per window'?'Price per window':'Price each'}</label>${priceInput(`id="price-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="price"`,e.price)}</div></div></div>`).join('');
+  $('extraPresets').innerHTML=orderedExtras(office.settings).filter(p=>!isWindowExtra({presetId:p.id})&&!office.settings.hiddenExtras.includes(p.id)).map(p=>{const rate=extraRate(office.settings,p.id),amount=cents(rate);return `<button class="extra-add" type="button" data-action="${hasConditionRates(p.id)?p.id:'presetExtra'}" data-preset="${p.id}"><span class="extra-icon" aria-hidden="true">${p.icon}</span><span>${escape(p.name)}<small>${amount===null?'Set default':(hasConditionRates(p.id)?'Average ':'')+money(amount)+(p.unit==='per window'?' / window':'')}</small></span><span aria-hidden="true">+</span></button>`;}).join('');
+  $('extras').innerHTML=draft.extras.filter(e=>!isWindowExtra(e)).map(e=>`<div class="extra-card"><div class="extra-card-head"><strong>${escape(e.name)}</strong><button type="button" class="remove" data-action="removeExtra" data-id="${escape(e.id)}" aria-label="Remove ${escape(e.name)}">Remove</button></div><div class="fields ${(hasConditionRates(e.presetId)||e.condition)?'three':'two'}">${(hasConditionRates(e.presetId)||e.condition)?`<div><label for="condition-${escape(e.id)}">Condition</label><select id="condition-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="condition">${e.condition?'':'<option value="" disabled selected>Saved rate</option>'}${Object.entries(CONDITIONS).map(([k,v])=>`<option value="${k}" ${e.condition===k?'selected':''}>${v}</option>`).join('')}</select></div>`:''}<div><label for="quantity-${escape(e.id)}">Qty</label><input id="quantity-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="quantity" type="number" min="1" max="10000" step="1" inputmode="numeric" value="${e.quantity}"></div><div><label for="price-${escape(e.id)}">${EXTRA_PRESETS.find(p=>p.id===e.presetId)?.unit==='per window'?'Price per window':'Price each'}</label>${priceInput(`id="price-${escape(e.id)}" data-extra="${escape(e.id)}" data-prop="price"`,e.price)}</div></div></div>`).join('');
 }
 function renderSummary(){
   syncAutoPrice(draft,office.settings);
@@ -222,7 +222,7 @@ document.addEventListener('click',async event=>{
   else if(action==='type'){if(draft.cleanType===value||!office.settings.enabledTypes.includes(value))return;commitMutation(()=>setCleaningType(value));message('Cleaning type changed. Review the price and included services.');}
   else if(action==='frequency'&&availableFrequencies(draft).includes(value))commitMutation(()=>draft.frequency=value);
   else if(action==='count'){commitMutation(()=>{const group=btn.dataset.room==='true'?draft.rooms:draft.counts;group[id]=quantity(quantity(group[id])+Number(btn.dataset.delta));if(btn.dataset.room==='true'&&(id==='living'||id==='dining'))draft.combinedLiving=false;});message('Count updated. Tap Undo to correct.');}
-  else if(['fridge','oven','presetExtra','addExtra'].includes(action)){const preset=extraCatalog(office.settings).find(p=>p.id===(action==='presetExtra'?btn.dataset.preset:action)),name=preset?.name||$('extraName').value.trim();if(!name)return;commitMutation(()=>draft.extras.push({id:uid(),name,presetId:preset?.id||'',condition:hasApplianceRates(preset?.id)?'average':'',quantity:1,price:preset?extraRate(office.settings,preset.id):''}));$('extraName').value='';$('extras').lastElementChild?.scrollIntoView({block:'nearest',behavior:'smooth'});}
+  else if((hasConditionRates(action)||['presetExtra','addExtra'].includes(action))){const preset=extraCatalog(office.settings).find(p=>p.id===(action==='presetExtra'?btn.dataset.preset:action)),name=preset?.name||$('extraName').value.trim();if(!name)return;commitMutation(()=>draft.extras.push({id:uid(),name,presetId:preset?.id||'',condition:hasConditionRates(preset?.id)?'average':'',quantity:1,price:preset?extraRate(office.settings,preset.id):''}));$('extraName').value='';$('extras').lastElementChild?.scrollIntoView({block:'nearest',behavior:'smooth'});}
   else if(action==='addItem'){const name=$('newItem').value.trim();if(!name)return;commitMutation(()=>{const item={id:'c'+uid(),name,price:''};draft.custom.push(item);draft.counts[item.id]=0;});$('newItem').value='';}
   else if(action==='removeExtra')commitMutation(()=>draft.extras=draft.extras.filter(x=>x.id!==id));
   else if(action==='removeItem'){if(confirm('Remove this counted item?'))commitMutation(()=>{draft.custom=draft.custom.filter(x=>x.id!==id);delete draft.counts[id];});}
