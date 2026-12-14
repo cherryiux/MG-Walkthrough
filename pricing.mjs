@@ -1,12 +1,12 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras} from './catalog.mjs?v=16';
-import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=16';
-import {normalizeRoomShortcuts,normalizeRoomPriceChoices} from './room-options.mjs?v=16';
-import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions} from './quote-rules.mjs?v=16';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras} from './catalog.mjs?v=17';
+import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=17';
+import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=17';
+import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions} from './quote-rules.mjs?v=17';
 export {CLEANING_TYPES as TYPES,FREQUENCIES};
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 const TYPES = CLEANING_TYPES;
-export const ROOMS = {bedrooms:'Bedrooms',bathrooms:'Bathrooms',halfBaths:'Half baths',kitchens:'Kitchens',living:'Living rooms',dining:'Dining rooms'};
+export const ROOMS = ROOM_NAMES;
 export const CONDITIONS = {light:'Light',average:'Average',heavy:'Heavy'};
 export function hasApplianceRates(id){return id==='fridge'||id==='oven';}
 export function extraRate(settings,id,condition='average'){
@@ -101,6 +101,7 @@ export function normalizeSettings(raw) {
   defaults.bedPolicy=normalizeBedPolicy(s.bedPolicy);
   defaults.roomShortcuts=normalizeRoomShortcuts(s.roomShortcuts);
   defaults.roomPriceChoices=normalizeRoomPriceChoices(s.roomPriceChoices);
+  defaults.roomCounters=normalizeRoomCounters(s.roomCounters);
   defaults.quoteDefaults=normalizeQuoteRules(s.quoteDefaults);
   defaults.professionalMode=s.professionalMode===true;
   defaults.documentOptions=documentOptions(s.documentOptions);

@@ -228,7 +228,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
   gap: 10px;
   width: 100%;
   min-height: 38px;
-  margin: 0 0 10px;
+  margin: 8px 0 0;
   padding: 7px 11px;
   border: 1px solid #d6e2d4;
   border-radius: 9px;
@@ -241,9 +241,11 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 .floor-task-options {display: flex; flex-wrap: wrap; gap: 0 16px; padding: 0; margin: 12px 0; border: 0;}
 .floor-task-options legend {font-size: 12px; font-weight: 650;}
 .floor-task-options .setting-check {margin-bottom: 0;}
-.floor-area-row {display: grid; grid-template-columns: minmax(0,1fr) repeat(2,minmax(0,92px)); align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--line);}
+.floor-area-row {display: grid; grid-template-columns: minmax(0,1fr) repeat(2,minmax(0,106px)); align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--line);}
 .floor-area-row span {font-size: 12px; overflow-wrap: anywhere;}
-.floor-area-row input {min-height: 40px; padding: 6px; text-align: center;}
+.floor-counter {display: grid; grid-template-columns: 30px minmax(0,1fr) 30px; min-width: 0; align-items: center; gap: 2px;}
+.floor-counter input {min-height: 38px; padding: 3px 0; text-align: center; font-size: 16px;}
+.floor-counter .step {min-width: 0; width: 100%; min-height: 38px; padding: 0; font-size: 18px;}
 .floor-area-heading {border-top: 0; font-weight: 650;}
 .floor-area-heading span:not(:first-child) {text-align: center;}
 #floorRateField, #floorRateSettings {margin: 14px 0;}
@@ -259,8 +261,15 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 .preset-toggles .setting-check, #estimateExtrasChoices .setting-check {margin: 0;}
 #estimateExtrasChoices {gap: 4px 12px; margin: 0;}
 #estimateExtrasForm .hint {margin-top: 0;}
+.room-counter-list {display: grid; gap: 8px;}
+.room-counter-setting {padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f6f8f3;}
+.room-counter-setting .preset-heading {margin-bottom: 2px;}
+.room-counter-setting .setting-check {margin-bottom: 0;}
+.room-counter-price {max-width: 180px; margin-top: 6px;}
 @media (max-width: 360px) {
-  .floor-area-row {grid-template-columns: minmax(0,1fr) repeat(2,minmax(0,72px));}
+  #floorScopeForm .dialog-body {padding-inline: 13px;}
+  .floor-area-row {grid-template-columns: minmax(0,1fr) repeat(2,minmax(0,86px)); gap: 5px;}
+  .floor-counter {grid-template-columns: 26px minmax(0,1fr) 26px; gap: 1px;}
   .extra-setting .fields.three {grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px;}
   .extra-setting .fields.three input {padding-right: 4px;}
 }

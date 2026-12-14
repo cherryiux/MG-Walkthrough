@@ -1,18 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeSettings,fresh,migrate,calculate,makeDocument,normalizeRecords,clone} from '../pricing.mjs';
-import {normalizeRoomShortcuts,normalizeRoomPriceChoices,roomChoicePrice} from '../room-options.mjs';
+import {normalizeRoomShortcuts,normalizeRoomPriceChoices,roomChoicePrice,walkthroughRoomCounters} from '../room-options.mjs';
 import {moveBedChargeToExtras} from '../legacy-beds.mjs';
 import {normalizeOffice,saveClient,loadClient} from '../clients.mjs';
 
 test('room shortcuts and reusable price choices migrate with useful defaults',()=>{
  const s=normalizeSettings();assert.deepEqual(s.roomShortcuts,['Office','Loft','Den','Extra living']);assert.deepEqual(s.roomPriceChoices,['20','30']);
  assert.deepEqual(normalizeRoomShortcuts([' Office ','office','Playroom','']),['Office','Playroom']);
- assert.deepEqual(normalizeRoomPriceChoices(['20.00',20,'30','45.50',-1,'bad','',null]),['20','30','45.5']);
+ assert.deepEqual(normalizeRoomPriceChoices(['30','20.00',20,'100','10','45.50',-1,'bad','',null]),['10','20','30','45.5','100']);
  assert.equal(roomChoicePrice('0'),'0');assert.equal(roomChoicePrice(' '),null);assert.equal(roomChoicePrice(Infinity),null);
  const custom=normalizeSettings({roomShortcuts:['Library'],roomPriceChoices:['30','40']});assert.deepEqual(normalizeOffice({settings:custom}).settings.roomPriceChoices,['30','40']);
  assert.equal(normalizeSettings({bedPolicy:{included:1,extraPrice:'17.50'}}).extraPrices.bedMaking,'17.50');assert.equal(normalizeSettings({bedPolicy:{extraPrice:'17.50'},extraPrices:{bedMaking:''}}).extraPrices.bedMaking,'');
  assert.deepEqual(normalizeSettings({roomShortcuts:[],roomPriceChoices:[]}).roomShortcuts,[]);assert.deepEqual(normalizeSettings({roomShortcuts:[],roomPriceChoices:[]}).roomPriceChoices,[]);
+});
+test('room counter settings organize reusable rooms while keeping counted rooms and their rates visible',()=>{
+ const defaults=normalizeSettings();
+ const d=fresh();
+ assert.deepEqual(walkthroughRoomCounters(d,defaults.roomCounters).slice(-3).map(room=>[room.name,room.count]),[['Laundry room',0],['Foyer / entryway',0],['Office',0]]);
+ const office=normalizeOffice({settings:{roomCounters:[
+  {id:'room-preset-office',name:'Office',price:'35'},
+  {id:'room-preset-other',name:' office ',price:'50'},
+  {id:'halfBaths',visible:false},
+  {id:'dining',visible:false}
+ ]}});
+ const counters=office.settings.roomCounters;
+ d.customRooms=[{id:'old-office',name:'Office',price:'20',count:1}];
+ let rooms=walkthroughRoomCounters(d,counters);
+ assert.deepEqual(rooms[0],d.customRooms[0]);
+ assert.equal(rooms.filter(room=>room.name==='Office').length,1);
+ assert.ok(!rooms.some(room=>room.id==='halfBaths'||room.id==='dining'));
+ d.floorRooms={dining:1};
+ assert.ok(walkthroughRoomCounters(d,counters).some(room=>room.id==='dining'));
+ assert.deepEqual(normalizeOffice(office).settings.roomCounters,counters);
+ const removed=normalizeSettings({roomCounters:[]});
+ rooms=walkthroughRoomCounters(d,removed.roomCounters);
+ assert.ok(rooms.some(room=>room.id==='old-office'&&room.price==='20'));
 });
 test('removing reusable choices does not reprice stored rooms or saved agreements',()=>{
  const d={...fresh(),client:'Office test',basePrice:'280',customRooms:[{id:'office',name:'Office',count:1,price:'20'}]};

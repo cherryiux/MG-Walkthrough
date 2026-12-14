@@ -1,7 +1,7 @@
-import {FREQUENCIES,CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService} from './pricing.mjs?v=16';
-import {parseChecklist,SERVICE_CHECKLISTS} from './catalog.mjs?v=16';
-import {documentOptions} from './quote-rules.mjs?v=16';
-import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=16';
+import {FREQUENCIES,CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService} from './pricing.mjs?v=17';
+import {parseChecklist,SERVICE_CHECKLISTS} from './catalog.mjs?v=17';
+import {documentOptions} from './quote-rules.mjs?v=17';
+import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=17';
 
 const factoryOptional=SERVICE_CHECKLISTS.standard.groups.find(g=>g.title.startsWith('NOT INCLUDED'));
 const agreedScope=text=>parseChecklist(text).filter(g=>g.title!==factoryOptional.title||g.items.join('\n')!==factoryOptional.items.join('\n'));
@@ -10,17 +10,20 @@ export function documentScope(draft){
  const groups=agreedScope(draft.scopeText);
  if(!floorRoomCount(draft))return groups;
  if(!hasFullRooms(draft))return [];
+ const fullCustomRooms=draft.customRooms.filter(room=>room.count>0).map(room=>room.name.toLowerCase());
  const areas=[
   [/^kitchen\b/i,draft.rooms.kitchens,'Kitchen'],
   [/^bathrooms?\b/i,draft.rooms.bathrooms||draft.rooms.halfBaths,'Bathrooms'],
   [/^bedrooms?\b/i,draft.rooms.bedrooms,'Bedrooms'],
-  [/^living\b/i,draft.rooms.living||draft.rooms.dining,'Living / dining areas']
+  [/^living\b/i,draft.rooms.living||draft.rooms.dining,'Living / dining areas'],
+  [/^laundry\b/i,fullCustomRooms.some(name=>/^laundry\b/.test(name)),'Laundry room'],
+  [/^entry\b/i,fullCustomRooms.some(name=>/^(foyer|entryway|entry)\b/.test(name)),'Entryway']
  ];
  return groups.flatMap(group=>{
   if(/^(all rooms|whole home)(\s*\/.*)?$/i.test(group.title))return [{...group,title:'All full-clean rooms'}];
   const area=areas.find(([pattern,count])=>count&&pattern.test(group.title));
   if(area)return [{...group,title:area[2]}];
-  if(draft.customRooms.some(room=>room.count&&room.name.toLowerCase()===group.title.toLowerCase()))return [group];
+  if(fullCustomRooms.includes(group.title.toLowerCase()))return [group];
   if(draft.cleanType==='construction'&&group.title==="WHAT'S INCLUDED")return [{...group,title:'Full-clean rooms'}];
   return [];
  });

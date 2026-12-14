@@ -1,9 +1,10 @@
-import {FLOOR_TASKS,floorRoomCount} from './estimator.mjs?v=16';
-import {floorAreas,floorDescription,quantity} from './pricing.mjs?v=16';
+import {FLOOR_TASKS,floorRoomCount} from './estimator.mjs?v=17';
+import {ROOMS,floorDescription,quantity} from './pricing.mjs?v=17';
+import {walkthroughRoomCounters} from './room-options.mjs?v=17';
 
 export function initFloorScope({draft,settings,mutate,escape,priceInput}){
   const $=id=>document.getElementById(id);
-  $('roomSelectionSummary').insertAdjacentHTML('afterend',`
+  document.querySelector('.custom-extra').insertAdjacentHTML('afterend',`
     <button type="button" class="floors-button" id="floorScopeButton" aria-haspopup="dialog">
       <span><strong>Floors only</strong><small id="floorScopeSummary" hidden></small></span><span aria-hidden="true">›</span>
     </button>`);
@@ -12,7 +13,7 @@ export function initFloorScope({draft,settings,mutate,escape,priceInput}){
       <div class="dialog-heading"><h2 id="floorScopeTitle">Floors only</h2><button type="button" class="close" data-close aria-label="Close floor scope">×</button></div>
       <form id="floorScopeForm">
         <div class="dialog-body">
-          <p class="hint">Count each room once. Use Full clean for rooms like the bathrooms, and Floors only for rooms getting just the selected floor tasks.</p>
+          <p class="hint">Count each room once under Full clean or Floors only. Tap a number to enter a larger count.</p>
           <fieldset class="floor-task-options"><legend>Floor tasks</legend>
             ${Object.entries(FLOOR_TASKS).map(([id,label])=>`<label class="setting-check"><input type="checkbox" name="floorTask" value="${id}"> ${label}</label>`).join('')}
           </fieldset>
@@ -27,15 +28,33 @@ export function initFloorScope({draft,settings,mutate,escape,priceInput}){
         <div class="dialog-footer"><button type="submit" class="btn">Apply room scope</button></div>
       </form>
     </dialog>`);
-  const dialog=$('floorScopeDialog'),form=$('floorScopeForm'),rate=$('floorRate');
-  const countInput=(name,scope,index,value)=>`<input type="number" min="0" max="10000" step="1" inputmode="numeric" aria-label="${escape(name)} · ${scope==='full'?'Full clean':'Floors only'}" name="${scope}-${index}" value="${value}">`;
+  const dialog=$('floorScopeDialog'),form=$('floorScopeForm'),rate=$('floorRate'),fields=$('floorAreaFields');
+  let areas=[];
+  function countInput(name,scope,index,value){
+    const label=escape(name+' · '+(scope==='full'?'Full clean':'Floors only'));
+    return `<div class="floor-counter"><button class="step" type="button" data-floor-step="-1" aria-label="Subtract one ${label}" ${value===0?'disabled':''}>−</button>
+      <input type="number" min="0" max="10000" step="1" inputmode="numeric" aria-label="${label}" name="${scope}-${index}" value="${value}">
+      <button class="step plus" type="button" data-floor-step="1" aria-label="Add one ${label}" ${value===10000?'disabled':''}>+</button></div>`;
+  }
+  function updateSteps(input){
+    const value=quantity(input.value),counter=input.closest('.floor-counter');
+    counter.querySelector('[data-floor-step="-1"]').disabled=value===0;
+    counter.querySelector('[data-floor-step="1"]').disabled=value===10000;
+  }
+  fields.addEventListener('input',event=>{if(event.target.matches('input'))updateSteps(event.target);});
+  fields.addEventListener('click',event=>{
+    const button=event.target.closest('[data-floor-step]');
+    if(!button)return;
+    const input=button.closest('.floor-counter').querySelector('input');
+    input.value=quantity(quantity(input.value)+Number(button.dataset.floorStep));
+    updateSteps(input);
+  });
   $('floorScopeButton').addEventListener('click',()=>{
     const d=draft(),byRoom=!d.pricingMethod||d.pricingMethod==='room';
-    const customCounts=Object.fromEntries(d.customRooms.map(room=>[room.id,room.count]));
-    $('floorAreaFields').innerHTML=floorAreas(d).map(([id,name],index)=>{
-      const label=id==='living'&&d.combinedLiving?'Living / dining':name;
-      return `<div class="floor-area-row"><span>${escape(label)}</span>${countInput(label,'full',index,d.rooms[id]??customCounts[id]??0)}${countInput(label,'floor',index,d.floorRooms?.[id]??0)}</div>`;
-    }).join('');
+    areas=walkthroughRoomCounters(d,settings().roomCounters);
+    fields.innerHTML=areas.map(({id,name,count},index)=>
+      `<div class="floor-area-row"><span>${escape(name)}</span>${countInput(name,'full',index,count)}${countInput(name,'floor',index,d.floorRooms?.[id]??0)}</div>`
+    ).join('')||'<p class="hint">Add a room or show a room counter to select floor work.</p>';
     const tasks=d.floorTasks?.length?d.floorTasks:['sweep','mop'];
     form.querySelectorAll('[name=floorTask]').forEach(input=>input.checked=tasks.includes(input.value));
     const defaultRate=d.quoteRules?.floorRoomRate||settings().quoteDefaults.floorRoomRate;
@@ -49,15 +68,20 @@ export function initFloorScope({draft,settings,mutate,escape,priceInput}){
   });
   form.addEventListener('submit',event=>{
     event.preventDefault();
-    const d=draft(),fields=new FormData(form);
-    const entries=floorAreas(d).map(([id],index)=>[id,quantity(fields.get('full-'+index)),quantity(fields.get('floor-'+index))]);
-    const floors=Object.fromEntries(entries.filter(([, ,count])=>count>0).map(([id,,count])=>[id,count]));
-    const tasks=fields.getAll('floorTask');
+    const d=draft(),values=new FormData(form);
+    const entries=areas.map((room,index)=>({room,full:quantity(values.get('full-'+index)),floor:quantity(values.get('floor-'+index))}));
+    const floors=Object.fromEntries(entries.filter(entry=>entry.floor).map(({room,floor})=>[room.id,floor]));
+    const tasks=values.getAll('floorTask');
     if(Object.keys(floors).length&&!tasks.length){$('floorScopeError').textContent='Select at least one floor task.';return;}
     mutate(()=>{
-      for(const [id,count] of entries){
-        if(Object.hasOwn(d.rooms,id))d.rooms[id]=count;
-        else d.customRooms.find(room=>room.id===id).count=count;
+      for(const {room,full,floor} of entries){
+        const {id,name,price}=room;
+        if(Object.hasOwn(ROOMS,id))d.rooms[id]=full;
+        else{
+          const saved=d.customRooms.find(room=>room.id===id);
+          if(saved)saved.count=full;
+          else if(full||floor)d.customRooms.push({id,name,price,count:full});
+        }
       }
       if(d.rooms.dining||floors.dining)d.combinedLiving=false;
       d.floorRooms=floors;
@@ -68,7 +92,9 @@ export function initFloorScope({draft,settings,mutate,escape,priceInput}){
   });
   return {render(){
     const d=draft(),count=floorRoomCount(d),summary=$('floorScopeSummary');
-    summary.hidden=!count;
-    summary.textContent=count?floorDescription(d).replace(/^Floors only · /,''):'';
+    $('floorScopeButton').hidden=d.windowsOnly;
+    const description=count?floorDescription(d).replace(/^Floors only · /,''):'';
+    summary.hidden=!description;
+    summary.textContent=description;
   }};
 }

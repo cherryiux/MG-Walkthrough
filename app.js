@@ -1,20 +1,21 @@
-import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasApplianceRates,extraRate} from './pricing.mjs?v=16';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog} from './catalog.mjs?v=16';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=16';
-import {initQuoteTools} from './quote-tools.js?v=16';
-import {normalizeOffice} from './clients.mjs?v=16';
-import {initFeatures} from './features.js?v=16';
-import {initWorkspaceUI} from './workspace-ui.js?v=16';
-import {customerDocumentMarkup,customerDocumentText,documentScope} from './customer-documents.mjs?v=16';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument} from './pdf-export.js?v=16';
-import {initServiceOptions} from './service-options.js?v=16';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=16';
-import {moveBedChargeToExtras} from './legacy-beds.mjs?v=16';
-import {availableFrequencies,captureQuoteRules,discountPercent} from './quote-rules.mjs?v=16';
-import {initQuoteSettings} from './quote-settings-ui.js?v=16';
-import {initExtraSettings} from './extras-settings-ui.js?v=16';
-import {initFloorScope} from './floor-scope-ui.js?v=16';
-let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null;
+import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasApplianceRates,extraRate} from './pricing.mjs?v=17';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog} from './catalog.mjs?v=17';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=17';
+import {initQuoteTools} from './quote-tools.js?v=17';
+import {normalizeOffice} from './clients.mjs?v=17';
+import {initFeatures} from './features.js?v=17';
+import {initWorkspaceUI} from './workspace-ui.js?v=17';
+import {customerDocumentMarkup,customerDocumentText,documentScope} from './customer-documents.mjs?v=17';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument} from './pdf-export.js?v=17';
+import {initServiceOptions} from './service-options.js?v=17';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=17';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=17';
+import {availableFrequencies,captureQuoteRules,discountPercent} from './quote-rules.mjs?v=17';
+import {initQuoteSettings} from './quote-settings-ui.js?v=17';
+import {initExtraSettings} from './extras-settings-ui.js?v=17';
+import {initFloorScope} from './floor-scope-ui.js?v=17';
+import {initRoomCounterSettings} from './room-counter-settings.js?v=17';
+let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null,roomCounterSettings=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
 const $=id=>document.getElementById(id);
@@ -69,6 +70,7 @@ function freshWithSettings(){
   d.windowPrice=settings.window;
   d.paymentNotes=settings.paymentNotes;
   d.scopeText=settings.checklists[d.cleanType];
+  for(const room of settings.roomCounters)if(!room.visible&&Object.hasOwn(d.rooms,room.id))d.rooms[room.id]=0;
   return d;
 }
 
@@ -81,10 +83,9 @@ function setCleaningType(type){
   if(!availableFrequencies(draft).includes(draft.frequency))draft.frequency='once';
 }
 
-function counterControls(id,name,value,room=false){return `<div class="counter-controls"><button type="button" class="step" data-action="count" data-id="${escape(id)}" data-room="${room}" data-delta="-1" aria-label="Subtract one ${escape(name)}" ${value===0?'disabled':''}>−</button><span class="counter-number" aria-label="${escape(name)}: ${value}">${value}</span><button type="button" class="step plus" data-action="count" data-id="${escape(id)}" data-room="${room}" data-delta="1" aria-label="Add one ${escape(name)}">+</button></div>`;}
+function counterControls(id,name,value,room=false,action='count'){return `<div class="counter-controls"><button type="button" class="step" data-action="${action}" data-id="${escape(id)}" data-room="${room}" data-delta="-1" aria-label="Subtract one ${escape(name)}" ${value===0?'disabled':''}>−</button><span class="counter-number" aria-label="${escape(name)}: ${value}">${value}</span><button type="button" class="step plus" data-action="${action}" data-id="${escape(id)}" data-room="${room}" data-delta="1" aria-label="Add one ${escape(name)}">+</button></div>`;}
 function tallyRow(id,name,price,custom=false){const n=quantity(draft.counts[id]);return `<div class="counter-row"><button type="button" class="counter-label" data-action="count" data-id="${escape(id)}" data-delta="1" aria-label="Count one ${escape(name)}">${escape(name)}<small>Tap here to add 1</small></button>${counterControls(id,name,n)}<div class="unit-price"><label for="rate-${escape(id)}">Price per item</label>${priceInput(`id="rate-${escape(id)}" data-rate="${escape(id)}"`,price,'Price')}</div>${custom?`<button type="button" class="remove" data-action="removeItem" data-id="${escape(id)}" aria-label="Remove ${escape(name)}">×</button>`:''}</div>`;}
 function renderCounters(){
-  $('rooms').innerHTML=Object.entries(ROOMS).map(([id,name])=>`<div class="room"><span class="room-name">${name}</span>${counterControls(id,name,draft.rooms[id],true)}</div>`).join('');
   serviceUI?.renderRooms();
   $('standard').innerHTML='';
   $('custom').innerHTML=draft.custom.map(item=>tallyRow(item.id,item.name,item.price,true)).join('');
@@ -125,7 +126,7 @@ function render(){
 function showSettings(section){
   const s=office.settings, form=$('settingsForm');form.elements.businessName.value=s.businessName;form.elements.contact.value=s.contact;form.elements.paymentNotes.value=s.paymentNotes;form.elements.window.value=s.window;
   $('baseSettings').innerHTML=Object.entries(TYPES).map(([k,v])=>`<div><label for="default-${k}">${v}</label>${priceInput(`id="default-${k}" name="base-${k}"`,s.basePrices[k],'Quote per job')}</div>`).join('');
-  quoteUI.settingsOpened();serviceUI.settingsOpened();quoteSettingsUI.settingsOpened(s);extraSettingsUI.settingsOpened(s);workspaceUI.openSettings(section);
+  quoteUI.settingsOpened();serviceUI.settingsOpened();quoteSettingsUI.settingsOpened(s);extraSettingsUI.settingsOpened(s);roomCounterSettings.settingsOpened(s.roomCounters);workspaceUI.openSettings(section);
 }
 $('settingsForm').addEventListener('submit',event=>{
   event.preventDefault();
@@ -139,6 +140,7 @@ $('settingsForm').addEventListener('submit',event=>{
   for(const k of ['businessName','contact','paymentNotes','window'])s[k]=String(fd.get(k)||'').trim();
   for(const k of Object.keys(TYPES))s.basePrices[k]=String(fd.get('base-'+k)||'');
   s.roomPricing=quoteUI.settingsValues(fd);s.roundingMode=String(fd.get('roundingMode')||'nearest10');Object.assign(s,serviceUI.settingsValues());
+  s.roomCounters=roomCounterSettings.settingsValues();
   const next={...office,settings:normalizeSettings(s)};
   if(!write(DATA_KEY,next)){alert('Settings could not be saved. Export a backup before closing.');return;}
   office=next;
@@ -262,10 +264,11 @@ quoteUI=initQuoteTools({
  mutate:fn=>commitMutation(fn),updateSummary:renderSummary
 });
 workspaceUI=initWorkspaceUI({office:()=>office,draft:()=>draft,escape,showSettings,featureUI,newWalkthrough:startNewWalkthrough,mutate:fn=>commitMutation(fn)});
-serviceUI=initServiceOptions({office:()=>office,draft:()=>draft,escape,priceInput,uid,persist,remember,mutate:fn=>commitMutation(fn),updateSummary:renderSummary});
+serviceUI=initServiceOptions({office:()=>office,draft:()=>draft,escape,priceInput,uid,showSettings,counterControls,mutate:commitMutation});
 quoteSettingsUI=initQuoteSettings({priceInput,escape,uid});
 extraSettingsUI=initExtraSettings({priceInput,escape,uid});
 floorUI=initFloorScope({draft:()=>draft,settings:()=>office.settings,mutate:commitMutation,escape,priceInput});
+roomCounterSettings=initRoomCounterSettings({escape,priceInput,uid});
 estimateUI=initEstimateDraftUI({office:()=>office,draft:()=>draft,escape,uid,persist,message,refresh:render,replaceDraft:value=>commitMutation(()=>draft=value),saveOffice:next=>{if(!write(DATA_KEY,next))return false;office=next;renderSummary();return true;}});
 if(initialProblem)warn(initialProblem);
 render();message('Ready · saved on this device.');

@@ -1,13 +1,13 @@
-import {ROUNDING,FREQUENCIES,calculate,money,roomDescriptions,bedPolicyText,floorDescription,cleaningService} from './pricing.mjs?v=16';
+import {ROUNDING,FREQUENCIES,calculate,money,roomDescriptions,bedPolicyText,floorDescription,cleaningService} from './pricing.mjs?v=17';
 
-import {documentScope} from './customer-documents.mjs?v=16';
+import {documentScope} from './customer-documents.mjs?v=17';
 
 export function initWorkspaceUI(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
- const titles={business:'Business information',methods:'Pricing method & minimum',house:'House cleaning prices',cleanings:'Cleaning types & recurring visits',extras:'Window prices',customer:'What your client sees',multipliers:'Service & condition multipliers',order:'Organize extras',rounding:'Total rounding'};
+ const titles={business:'Business information',methods:'Pricing method & minimum',house:'House cleaning prices',cleanings:'Cleaning types & recurring visits',roomCounters:'Organize rooms',extras:'Window prices',customer:'What your client sees',multipliers:'Service & condition multipliers',order:'Organize extras',rounding:'Total rounding'};
  const groups=[
   {title:'Pricing',links:[['methods','Set how you charge, your rates, and minimums'],['house','Set room rates and shortcuts'],['multipliers','Set service and condition multipliers'],['rounding','Choose how totals round']]},
-  {title:'Services',links:[['cleanings','Choose your services and repeat-visit discounts'],['order','Set prices, add presets, and change their order'],['extras','Set rates for the window tally'],['checklists','Edit what each cleaning includes']]},
+  {title:'Services',links:[['cleanings','Choose your services and repeat-visit discounts'],['roomCounters','Add, hide, and reorder room counters'],['order','Set prices, add presets, and change their order'],['extras','Set rates for the window tally'],['checklists','Edit what each cleaning includes']]},
   {title:'Client documents',links:[['customer','Choose what appears on estimates and invoices'],['business','Update your contact and payment details']]}
  ];
  const pageTitle=document.querySelector('.page-title');pageTitle.remove();
