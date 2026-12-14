@@ -4,6 +4,9 @@
 // not published competitor per-room rates. A reference home is 3 bed / 2 bath,
 // with one kitchen and one living/dining area.
 export const DEFAULT_ROOMS={bedrooms:3,bathrooms:2,halfBaths:0,kitchens:1,living:1,dining:0};
+export const FLOOR_TASKS={sweep:'Sweep',mop:'Mop',vacuum:'Vacuum'};
+export const floorRoomCount=draft=>Object.values(draft.floorRooms||{}).reduce((sum,count)=>sum+count,0);
+export const hasFullRooms=draft=>Object.values(draft.rooms||{}).some(count=>count>0)||(draft.customRooms||[]).some(room=>room.count>0);
 export function normalizeCustomRooms(raw){
  const out=[],ids=new Set();
  for(const room of Array.isArray(raw)?raw:[]){
@@ -40,15 +43,20 @@ export function automaticBase(draft,settings){
  for(const key of Object.keys(DEFAULT_ROOMS)){const count=Math.max(0,Number(rooms[key])||0);roomCount+=count;const amount=Math.round(Number(model[key])*100)*count;units+=amount;if(count)breakdown.push({key,count,amount});}
  const missingRooms=[];
  for(const room of normalizeCustomRooms(draft.customRooms)){roomCount+=room.count;if(!room.count)continue;if(room.price==='')missingRooms.push(room.name);const amount=Math.round(Number(room.price)*100)*room.count;units+=amount;breakdown.push({key:room.id,count:room.count,amount});}
- if(missingRooms.length)return {amount:null,roomCount,breakdown,setup:0,factor:null,condition:1,reference:0,missingRooms};
- if(!roomCount)return {amount:0,roomCount:0,breakdown,setup:0,factor:1,condition:1,reference:0};
+ const floorCount=floorRoomCount(draft),floorRate=draft.floorRate||settings.floorRoomRate||'';
+ const missingFloorRate=floorCount>0&&floorRate==='';
+ if(missingRooms.length||missingFloorRate)return {amount:null,roomCount,breakdown,setup:0,factor:null,condition:1,reference:0,missingRooms,missingFloorRate};
+ if(!roomCount&&!floorCount)return {amount:0,roomCount:0,breakdown,setup:0,factor:1,condition:1,reference:0};
  const setup=Math.round(Number(model.setup)*100);units+=setup;
  const reference=setup+Object.entries(DEFAULT_ROOMS).reduce((sum,[key,count])=>sum+Math.round(Number(model[key])*100)*count,0);
  const custom=settings.basePrices?.[draft.cleanType],hasCustom=custom!==''&&custom!==undefined&&custom!==null&&Number.isFinite(Number(custom))&&Number(custom)>=0;
- let factor=hasCustom?(reference?Number(custom)*100/reference:0):model.multipliers[draft.cleanType]===''?null:Number(model.multipliers[draft.cleanType]);
- const condition=Number(model.condition[draft.condition]||1);
+ const factor=!roomCount?1:hasCustom?(reference?Number(custom)*100/reference:0):model.multipliers[draft.cleanType]===''?null:Number(model.multipliers[draft.cleanType]);
+ const condition=roomCount?Number(model.condition[draft.condition]||1):1;
  if(factor===null||!Number.isFinite(factor))return {amount:null,roomCount,breakdown,setup,factor:null,condition,reference};
- const step=Number(model.roundTo)*100,amount=Math.round(units*factor*condition/step)*step;
+ const step=Number(model.roundTo)*100;
+ const floorAmount=Math.round(Number(floorRate)*100)*floorCount;
+ const fullAmount=roomCount?Math.round(units*factor*condition/step)*step:setup;
+ const amount=fullAmount+floorAmount;
  return {amount,roomCount,breakdown,setup,factor,condition,reference};
 }
 export function syncAutoPrice(draft,settings){

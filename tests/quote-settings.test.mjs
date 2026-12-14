@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,migrate,calculate,makeDocument,normalizeRecords,normalizeSettings,offeredExtras,roomDescriptions} from '../pricing.mjs';
+import {fresh,migrate,calculate,makeDocument,normalizeRecords,normalizeSettings,offeredExtraPresets,roomDescriptions,floorDescription} from '../pricing.mjs';
 import {availableFrequencies,captureQuoteRules} from '../quote-rules.mjs';
 import {syncAutoPrice} from '../estimator.mjs';
 import {normalizeOffice} from '../clients.mjs';
 import {customerDocumentModel,customerDocumentText} from '../customer-documents.mjs';
+
+const offeredExtras=(draft,settings)=>offeredExtraPresets(draft,settings).map(preset=>preset.name);
 
 test('living and dining price separately without duplicating an older combined count',()=>{
  const settings=normalizeSettings();
@@ -60,4 +62,51 @@ test('document options preserve the exact total and scope chosen at issue time',
  const invoice=makeDocument(quote,{...defaults,documentOptions:{visibility:'itemized'}},'invoice','INV-1','two');
  assert.match(customerDocumentText(invoice),/Inside fridge · \$60\.00/);
  assert.equal(customerDocumentModel(invoice).total,26000);
+});
+
+test('mixed floor scope uses a separate saved rate and limits the customer checklist to the full-clean rooms',()=>{
+ const settings=normalizeSettings({quoteDefaults:{floorRoomRate:10}});
+ const quote=migrate({...fresh(),client:'Floor test',rooms:{bathrooms:2},customRooms:[{id:'room-office',name:'Office',count:0,price:''}],floorRooms:{bedrooms:2,kitchens:1,dining:1,living:1,'room-office':1,unknown:9},floorTasks:['mop','sweep','mop','unknown'],scopeText:settings.checklists.standard,quoteRules:captureQuoteRules(settings)});
+ syncAutoPrice(quote,settings);
+ assert.equal(quote.basePrice,'190');
+ assert.equal(calculate({...quote,frequency:'two'}).discount,1900);
+ assert.deepEqual(quote.floorRooms,{bedrooms:2,kitchens:1,living:1,dining:1,'room-office':1});
+ assert.match(floorDescription(quote),/Sweep, Mop.*Office: 1/);
+ const issued=makeDocument(quote,settings,'estimate','EST-MIXED','mixed');
+ const restored=normalizeOffice({settings:{quoteDefaults:{floorRoomRate:30}},records:[issued],estimateDrafts:[{id:'draft',draft:quote}]});
+ const reopened=restored.estimateDrafts[0].draft;
+ syncAutoPrice(reopened,restored.settings);
+ assert.equal(reopened.basePrice,'190');
+ const model=customerDocumentModel(restored.records[0]);
+ assert.deepEqual(model.rooms,['Full clean · Bathrooms: 2']);
+ assert.match(model.floorWork,/Floors only · Sweep, Mop.*Bedrooms: 2/);
+ assert.deepEqual(model.scope.map(group=>group.title),['All full-clean rooms','Bathrooms']);
+ assert.equal(model.total,19000);
+ assert.doesNotMatch(customerDocumentText(issued),/Make or straighten bed|Wipe stovetop/);
+ quote.floorRate='0';syncAutoPrice(quote,settings);
+ assert.equal(quote.basePrice,'130');
+ quote.rooms.bathrooms=0;quote.floorRate='7.50';syncAutoPrice(quote,settings);
+ assert.equal(quote.basePrice,'95');
+ const floorOnly=customerDocumentModel(makeDocument(quote,settings,'invoice','INV-FLOOR','floor'));
+ assert.equal(floorOnly.service,'Floors-only cleaning');
+ assert.deepEqual(floorOnly.scope,[]);
+ quote.floorRate='';quote.quoteRules.floorRoomRate='';syncAutoPrice(quote,settings);
+ assert.ok(calculate(quote).missing.includes('Floors-only rate'));
+ quote.pricingMode='manual';quote.basePrice='95';
+ assert.deepEqual(calculate(quote).missing,[]);
+});
+
+test('estimate suggestions default out of pet and bed fees, preserve order, and leave prior estimates intact',()=>{
+ const settings=normalizeSettings({documentOptions:{offerExtras:true},extraOrder:['walls','oven'],hiddenExtras:['walls']});
+ const quote={...fresh(),client:'Test',basePrice:'200',extras:[{id:'bed',name:'Bed making / linen changes',presetId:'bedMaking',quantity:1,price:'10'}]};
+ assert.equal(offeredExtras(quote,settings)[0],'Inside oven');
+ assert.ok(!offeredExtras(quote,settings).some(name=>/large pet|bed making|walls/i.test(name)));
+ const saved=makeDocument(quote,settings,'estimate','EST-SUGGESTIONS','suggestions');
+ saved.optionalExtras=['Large pet fee','Clean blinds'];
+ const model=customerDocumentModel(normalizeRecords([saved])[0]);
+ assert.deepEqual(model.optionalExtras,saved.optionalExtras);
+ assert.ok(model.extras.includes('Bed making / linen changes'));
+ const explicit=normalizeSettings({documentOptions:{offerExtras:true,optionalExtraExclusions:['oven']}});
+ assert.ok(offeredExtras(quote,explicit).includes('Large pet fee'));
+ assert.ok(!offeredExtras(quote,explicit).includes('Inside oven'));
 });

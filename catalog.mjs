@@ -1,4 +1,4 @@
-import {SERVICE_CHECKLISTS} from './service-checklists.mjs?v=14';
+import {SERVICE_CHECKLISTS} from './service-checklists.mjs?v=16';
 export {SERVICE_CHECKLISTS};
 export const EXTRA_PRESETS=[
  {id:'fridge',name:'Inside fridge',unit:'per fridge',icon:'▤'},

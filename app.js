@@ -1,18 +1,20 @@
-import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords,roomDescriptions,bedPolicyText,offeredExtras,hasApplianceRates,extraRate} from './pricing.mjs?v=14';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,normalizeExtraOrder} from './catalog.mjs?v=14';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=14';
-import {initQuoteTools} from './quote-tools.js?v=14';
-import {normalizeOffice} from './clients.mjs?v=14';
-import {initFeatures} from './features.js?v=14';
-import {initWorkspaceUI} from './workspace-ui.js?v=14';
-import {customerDocumentMarkup,customerDocumentText} from './customer-documents.mjs?v=14';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument} from './pdf-export.js?v=14';
-import {initServiceOptions} from './service-options.js?v=14';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=14';
-import {moveBedChargeToExtras} from './legacy-beds.mjs?v=14';
-import {availableFrequencies,captureQuoteRules,discountPercent} from './quote-rules.mjs?v=14';
-import {initQuoteSettings} from './quote-settings-ui.js?v=14';
-let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null;
+import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasApplianceRates,extraRate} from './pricing.mjs?v=16';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog} from './catalog.mjs?v=16';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=16';
+import {initQuoteTools} from './quote-tools.js?v=16';
+import {normalizeOffice} from './clients.mjs?v=16';
+import {initFeatures} from './features.js?v=16';
+import {initWorkspaceUI} from './workspace-ui.js?v=16';
+import {customerDocumentMarkup,customerDocumentText,documentScope} from './customer-documents.mjs?v=16';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument} from './pdf-export.js?v=16';
+import {initServiceOptions} from './service-options.js?v=16';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=16';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=16';
+import {availableFrequencies,captureQuoteRules,discountPercent} from './quote-rules.mjs?v=16';
+import {initQuoteSettings} from './quote-settings-ui.js?v=16';
+import {initExtraSettings} from './extras-settings-ui.js?v=16';
+import {initFloorScope} from './floor-scope-ui.js?v=16';
+let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
 const $=id=>document.getElementById(id);
@@ -26,13 +28,13 @@ $('app').innerHTML=`
 <main class="workspace"><div class="page-title"><h1>Walkthrough</h1><button class="btn outline" data-action="new" type="button">+ New</button></div><div id="storageWarning" class="notice" role="alert" hidden></div><div id="updateNotice" class="notice" hidden>An update is ready. <button type="button" class="text-button" data-action="refreshApp">Refresh app</button></div><div class="layout"><div class="editor">
 ${section('01','Client',`<div class="client-row"><label for="client" class="sr-only">Client name</label><input id="client" data-field="client" autocomplete="off" placeholder="Client name"><button type="button" class="btn outline" data-action="clientDetails" aria-haspopup="dialog">Details <span aria-hidden="true">›</span></button></div>`,'','client-card')}
 ${section('02','Cleaning',`<div id="cleanTypes" class="choice-grid" role="group" aria-label="Type of cleaning"></div><div class="fields two pricing-fields"><div><label for="condition">Home condition</label><select id="condition" data-field="condition"><option value="light">Light upkeep</option><option value="average">Average</option><option value="heavy">Heavy / extra attention</option></select></div><div><label for="basePrice">Main cleaning</label>${priceInput('id="basePrice" data-field="basePrice"','','Your quote')}</div></div><details class="scope"><summary>Rooms & included services</summary><p class="hint">Room counts describe the job. Set your cleaning price after inspecting the home.</p><div id="rooms" class="room-grid"></div><label for="scopeText">Included services</label><textarea id="scopeText" data-field="scopeText" placeholder="Add included services, one per line."></textarea></details><h3 class="label-heading">Frequency</h3><div id="frequencies" class="frequency-grid" role="group" aria-label="Cleaning frequency"></div><p class="hint discount-hint">Discounts on cleaning only. Extras stay full price.</p>`)}
-${section('03','Extras',`<div id="extraPresets" class="extra-shortcuts" aria-label="Extra service presets"></div><div id="extras"></div><details class="scope" id="tallyDetails"><summary>Windows & counted items <span id="tallyCount"></span></summary><p class="hint">Tap to count. Enter a price per item, or 0 if included.</p><div id="standard"></div><div id="custom"></div><div class="add-row"><input id="newItem" placeholder="e.g. Blinds or patio doors" aria-label="New countable item"><button class="btn secondary" type="button" data-action="addItem">Add item</button></div></details><details class="scope custom-extra"><summary>Add another extra</summary><div class="add-row"><input id="extraName" placeholder="e.g. Inside cabinets" aria-label="Extra service name"><button class="btn secondary" type="button" data-action="addExtra">Add extra</button></div></details>`,'<button type="button" class="text-button preset-price-link" data-action="prices">Default prices</button>')}
+${section('03','Extras',`<div id="extraPresets" class="extra-shortcuts" aria-label="Extra service presets"></div><div id="extras"></div><details class="scope" id="tallyDetails"><summary>Windows & counted items <span id="tallyCount"></span></summary><p class="hint">Tap to count. Enter a price per item, or 0 if included.</p><div id="standard"></div><div id="custom"></div><div class="add-row"><input id="newItem" placeholder="e.g. Blinds or patio doors" aria-label="New countable item"><button class="btn secondary" type="button" data-action="addItem">Add item</button></div></details><details class="scope custom-extra"><summary>Add another extra</summary><div class="add-row"><input id="extraName" placeholder="e.g. Inside cabinets" aria-label="Extra service name"><button class="btn secondary" type="button" data-action="addExtra">Add extra</button></div></details>`,'<button type="button" class="text-button preset-price-link" data-action="prices">Organize extras</button>')}
 <details class="card compact-disclosure" id="notesDetails"><summary>Notes & invoice details <span id="notesBadge">Optional</span></summary><div class="disclosure-body"><label for="notes">Client requests & notes</label><textarea id="notes" data-field="notes" placeholder="Areas to skip, special requests…"></textarea><p class="hint">Included on the client’s document.</p><details class="scope"><summary>Private walkthrough notes</summary><label for="privateNotes" class="sr-only">Private walkthrough notes</label><textarea id="privateNotes" data-field="privateNotes" placeholder="For you only. Excluded from client documents."></textarea></details><details class="scope"><summary>Invoice details</summary><div class="fields two">${field('invoiceNumber','Invoice number <span>optional</span>','text','Generated when saved')}${field('dueDate','Payment due <span>optional</span>','date')}<div class="full"><label for="paymentNotes">Payment instructions</label><textarea id="paymentNotes" data-field="paymentNotes" placeholder="Accepted payment methods, payment terms…"></textarea></div></div></details></div></details>
 <div class="editor-footer"><button class="text-button" type="button" data-action="undo" id="undo">↶ Undo</button><p id="status" role="status" aria-live="polite"></p></div><p class="privacy-note">Saved on this device · Export a backup in Saved.</p></div>
 <aside class="quote-column" aria-label="Estimate summary"><section class="quote-card" id="quoteSummary"><p class="eyebrow">YOUR WALKTHROUGH, ADDED UP</p><div class="quote-heading"><h2>At a glance</h2><span id="frequencyBadge" class="quote-pill"></span></div><p class="quote-total" id="quoteTotal">—</p><p class="quote-caption">per cleaning visit</p><div class="quote-lines" id="quoteLines"></div><p class="quote-warning" id="priceWarning"></p><div id="frequencyComparison" class="comparison"></div><div class="quote-actions"><button class="btn cream" type="button" data-action="estimate">Create estimate <span aria-hidden="true">↗</span></button><button class="btn ghost" type="button" data-action="invoice">Create invoice</button><button class="text-button light" type="button" data-action="walkthrough">Save walkthrough notes</button></div></section><p class="summary-note">Clear pricing. A personal touch.<br>Made for MG Cleaners.</p></aside></div></main>
 <div class="mobile-bar"><button type="button" class="mobile-total-button" data-action="priceDetails" aria-haspopup="dialog"><span><small>TOTAL PER VISIT</small><strong id="mobileTotal">—</strong></span><span class="mobile-price-details">Price details ›</span></button><div class="mobile-actions"><button type="button" class="btn cream" data-action="estimate">Estimate ↗</button><button type="button" class="btn ghost" data-action="invoice">Invoice</button></div></div>`;
 
-$('app').insertAdjacentHTML('afterend',`<main id="settingsPage" class="settings-page" aria-labelledby="settingsTitle" hidden><form id="settingsForm"><div class="dialog-body"><p class="hint">Defaults are starting points. Every job price is adjustable. Room pricing updates an automatic quote. Fixed client quotes and saved documents keep their agreed prices.</p><h3>Your business</h3><div class="fields"><div><label for="businessName">Business name</label><input id="businessName" name="businessName" required maxlength="200"></div><div><label for="businessContact">Contact details on documents</label><textarea id="businessContact" name="contact" placeholder="Phone, email, business address"></textarea></div><div><label for="defaultPayment">Default payment instructions</label><textarea id="defaultPayment" name="paymentNotes"></textarea></div></div><h3>Optional cleaning starting prices</h3><p class="hint">Leave blank to quote each home after inspecting it.</p><div class="fields two" id="baseSettings"></div><h3>Inside fridge · condition pricing</h3><p class="hint">Your average price starts at $60. Set light and heavy prices if useful, or enter a custom price on each job.</p><div class="fields three" id="fridgeSettings"></div><div class="fields three" id="ovenSettings"></div><div class="fields two"><div><label for="windowDefault">Price per window</label>${priceInput('name="window" id="windowDefault"','','Quote per job')}</div></div></div><div class="dialog-footer"><button type="submit" class="btn">Save settings</button></div></form></main>`);
+$('app').insertAdjacentHTML('afterend',`<main id="settingsPage" class="settings-page" aria-labelledby="settingsTitle" hidden><form id="settingsForm"><div class="dialog-body"><p class="hint">Defaults are starting points. Every job price is adjustable. Room pricing updates an automatic quote. Fixed client quotes and saved documents keep their agreed prices.</p><h3>Your business</h3><div class="fields"><div><label for="businessName">Business name</label><input id="businessName" name="businessName" required maxlength="200"></div><div><label for="businessContact">Contact details on documents</label><textarea id="businessContact" name="contact" placeholder="Phone, email, business address"></textarea></div><div><label for="defaultPayment">Default payment instructions</label><textarea id="defaultPayment" name="paymentNotes"></textarea></div></div><h3>Optional cleaning starting prices</h3><p class="hint">Leave blank to quote each home after inspecting it.</p><div class="fields two" id="baseSettings"></div><div class="fields two"><div><label for="windowDefault">Price per window</label>${priceInput('name="window" id="windowDefault"','','Quote per job')}</div></div></div><div class="dialog-footer"><button type="submit" class="btn">Save settings</button></div></form></main>`);
 
 $('dialogs').innerHTML=`
 <dialog id="clientDialog" class="wide-dialog"><div class="dialog-heading"><h2>Client details</h2><button type="button" class="close" data-close aria-label="Close client details">×</button></div><div class="dialog-body"><div class="fields"><div class="fields two">${field('visitDate','Estimate date','date')}${field('serviceDate','Cleaning date <span>optional</span>','date')}</div>${field('phone','Phone or email <span>optional</span>','text','Contact details')}${field('address','Service address <span>optional</span>','text','Street address')}</div></div><div class="dialog-footer"><button type="button" class="btn" data-close>Done</button></div></dialog>
@@ -99,7 +101,7 @@ function renderSummary(){
   const amount=money(r.total); $('quoteTotal').textContent=amount;$('mobileTotal').textContent=amount;
   $('frequencyBadge').textContent=FREQUENCIES[draft.frequency].label;
   const line=(name,value,cls='')=>`<p class="quote-line ${cls}"><span>${escape(name)}</span><strong>${escape(value)}</strong></p>`;
-  $('quoteLines').innerHTML=line(draft.windowsOnly?'House cleaning base':TYPES[draft.cleanType],!draft.windowsOnly&&cents(draft.basePrice)===null?'Set price':money(r.base))+line('Extras · full price',money(r.extras))+(r.percent?line(`Cleaning discount · ${r.percent}%`,'−'+money(r.discount),'savings'):'')+(r.minimumAdjustment?line('Minimum charge increase','+'+money(r.minimumAdjustment)):'')+line('Total per visit',amount,'total');
+  $('quoteLines').innerHTML=line(draft.windowsOnly?'House cleaning base':cleaningService(draft),!draft.windowsOnly&&cents(draft.basePrice)===null?'Set price':money(r.base))+line('Extras · full price',money(r.extras))+(r.percent?line(`Cleaning discount · ${r.percent}%`,'−'+money(r.discount),'savings'):'')+(r.minimumAdjustment?line('Minimum charge increase','+'+money(r.minimumAdjustment)):'')+line('Total per visit',amount,'total');
   $('priceWarning').textContent=complete?'':`Set a price for ${r.missing.join(', ')}. Enter 0 for an included service.`;
   $('frequencyComparison').innerHTML=frequencies.length<2?'':'<h3>COMPARE CLEANING FREQUENCIES</h3>'+frequencies.map(key=>[key,{...FREQUENCIES[key],percent:discountPercent(draft,key)}]).map(([key,f])=>`<div class="comparison-row ${key===draft.frequency?'selected':''}"><span>${f.label}${f.percent?' · −'+f.percent+'%':''}</span><strong>${(complete?'':'From ')+money(calculate({...draft,frequency:key}).total)}</strong></div>`).join('');
   if(r.rounding){const row=document.createElement('p');row.className='rounding-line';row.innerHTML='<span>Rounding adjustment</span><strong>'+(r.rounding>0?'+':'−')+money(Math.abs(r.rounding))+'</strong>';$('quoteLines').insertBefore(row,$('quoteLines').lastElementChild);}
@@ -117,31 +119,26 @@ function render(){
   for(const el of document.querySelectorAll('[data-field]'))el.value=draft[el.dataset.field]??'';
   const shortTypes={standard:'Standard',deep:'Deep',move:'Move in/out',construction:'Post-build'};
   $('cleanTypes').innerHTML=Object.entries(TYPES).filter(([key])=>office.settings.enabledTypes.includes(key)||key===draft.cleanType).map(([key,label])=>`<button type="button" class="choice" data-action="type" data-value="${key}" aria-label="${label}" aria-pressed="${key===draft.cleanType}">${shortTypes[key]}</button>`).join('');
-  renderCounters();renderExtras();renderSummary();featureUI?.render();quoteUI?.render();
+  renderCounters();renderExtras();renderSummary();featureUI?.render();quoteUI?.render();floorUI?.render();
 }
 
 function showSettings(section){
   const s=office.settings, form=$('settingsForm');form.elements.businessName.value=s.businessName;form.elements.contact.value=s.contact;form.elements.paymentNotes.value=s.paymentNotes;form.elements.window.value=s.window;
   $('baseSettings').innerHTML=Object.entries(TYPES).map(([k,v])=>`<div><label for="default-${k}">${v}</label>${priceInput(`id="default-${k}" name="base-${k}"`,s.basePrices[k],'Quote per job')}</div>`).join('');
-  for(const appliance of ['fridge','oven']){
-    $(appliance+'Settings').innerHTML=Object.entries(CONDITIONS).map(([condition,label])=>{
-      const id=appliance+'-'+condition;
-      const name=appliance==='oven'&&condition==='average'?'oven':id;
-      return `<div><label for="${id}">${label}</label>${priceInput(`id="${id}" name="${name}"`,extraRate(s,appliance,condition),'Set price')}</div>`;
-    }).join('');
-  }
-  featureUI.settingsOpened();quoteUI.settingsOpened();serviceUI.settingsOpened();quoteSettingsUI.settingsOpened(s);workspaceUI.openSettings(section);
+  quoteUI.settingsOpened();serviceUI.settingsOpened();quoteSettingsUI.settingsOpened(s);extraSettingsUI.settingsOpened(s);workspaceUI.openSettings(section);
 }
 $('settingsForm').addEventListener('submit',event=>{
   event.preventDefault();
   const fd=new FormData(event.currentTarget),s=normalizeSettings(office.settings);
-  try{Object.assign(s,quoteSettingsUI.settingsValues(fd,office.settings));}
+  try{
+    const {optionalExtraExclusions,...presets}=extraSettingsUI.settingsValues(fd);
+    Object.assign(s,quoteSettingsUI.settingsValues(fd),presets);
+    s.documentOptions.optionalExtraExclusions=optionalExtraExclusions;
+  }
   catch(error){alert(error.message);return;}
-  for(const k of ['businessName','contact','paymentNotes','oven','window'])s[k]=String(fd.get(k)||'').trim();
+  for(const k of ['businessName','contact','paymentNotes','window'])s[k]=String(fd.get(k)||'').trim();
   for(const k of Object.keys(TYPES))s.basePrices[k]=String(fd.get('base-'+k)||'');
-  for(const condition of Object.keys(CONDITIONS))s.fridge[condition]=String(fd.get('fridge-'+condition)||'');
-  for(const condition of ['light','heavy'])s.ovenConditionPrices[condition]=String(fd.get('oven-'+condition)||'');
-  s.extraPrices={...s.extraPrices,...featureUI.settingsValues(fd),oven:s.oven};s.marketZip=office.settings.marketZip;s.roomPricing=quoteUI.settingsValues(fd);s.extraOrder=normalizeExtraOrder(workspaceUI.extraOrder(),s.customExtras);s.roundingMode=String(fd.get('roundingMode')||'nearest10');s.bedPolicy=office.settings.bedPolicy;Object.assign(s,serviceUI.settingsValues());
+  s.roomPricing=quoteUI.settingsValues(fd);s.roundingMode=String(fd.get('roundingMode')||'nearest10');Object.assign(s,serviceUI.settingsValues());
   const next={...office,settings:normalizeSettings(s)};
   if(!write(DATA_KEY,next)){alert('Settings could not be saved. Export a backup before closing.');return;}
   office=next;
@@ -152,7 +149,7 @@ $('settingsForm').addEventListener('submit',event=>{
       draft.pricingMode='auto';
       draft.adjustmentCents=0;
       draft.unitRate='';
-      draft.quoteRules={...draft.quoteRules,method:rules.method,roomPricing:rules.roomPricing,
+      draft.quoteRules={...draft.quoteRules,method:rules.method,roomPricing:rules.roomPricing,floorRoomRate:rules.floorRoomRate,
         basePrices:rules.basePrices,hourlyRates:rules.hourlyRates,areaRates:rules.areaRates};
     });
   }else{persist();render();}
@@ -168,7 +165,7 @@ $('recordSearch').addEventListener('input',renderRecords);
 function documentMarkup(doc){return customerDocumentMarkup(doc,escape);}
 function documentText(doc){return customerDocumentText(doc);}
 function showDocument(doc){if($('priceDetailsDialog').open)$('priceDetailsDialog').close();currentDocument=doc;$('documentTitle').textContent=(doc.kind==='invoice'?'Invoice':'Estimate')+' · '+doc.number;$('documentPreview').innerHTML=documentMarkup(doc);$('convertButton').hidden=doc.kind!=='estimate';$('documentStatus').textContent='Saved on this device.';if(!$('documentDialog').open)$('documentDialog').showModal();readyPdfButtons($('documentDialog'));}
-function saveDocument(kind){
+function saveDocument(kind,optionalExtras=[]){
   try{
     const id=uid(),prefix=kind==='invoice'?'INV':'EST';
     const generated=prefix+'-'+today().replaceAll('-','')+'-'+id.replaceAll('-','').slice(0,8).toUpperCase();
@@ -176,13 +173,28 @@ function saveDocument(kind){
     if(office.records.some(r=>r.kind===kind&&r.number===number))throw new Error('That invoice number is already saved. Enter a new number to create another invoice.');
     const prepared=clone(draft);
     const doc=makeDocument(prepared,office.settings,kind,number,id),next={...office,records:[doc,...office.records]};
-    if(kind==='estimate'&&doc.business.documentOptions.offerExtras)doc.optionalExtras=offeredExtras(prepared,office.settings);
+    if(kind==='estimate')doc.optionalExtras=optionalExtras;
     if(!write(DATA_KEY,next))throw new Error('The document could not be saved. Export a backup or free browser storage, then try again.');
     office=next;renderSummary();showDocument(doc);message((kind==='invoice'?'Invoice':'Estimate')+' saved.');
   }catch(error){message(error.message);alert(error.message);if(!draft.client.trim())$('client').focus();else{const input=document.querySelector('#app input:invalid')||(!draft.basePrice?$('basePrice'):null);input?.focus();}}
 }
+function createEstimate(){
+  if(!office.settings.documentOptions.offerExtras||!draft.client.trim()||calculate(draft).missing.length){saveDocument('estimate');return;}
+  const presets=offeredExtraPresets(draft,office.settings,{includeUnselected:true});
+  if(!presets.length){saveDocument('estimate');return;}
+  const exclusions=office.settings.documentOptions.optionalExtraExclusions;
+  $('estimateExtrasChoices').innerHTML=presets.map(preset=>`<label class="setting-check"><input type="checkbox" name="suggestion" value="${escape(preset.name)}" ${exclusions.includes(preset.id)?'':'checked'}> ${escape(preset.name)}</label>`).join('');
+  $('estimateExtrasDialog').showModal();
+}
+$('dialogs').insertAdjacentHTML('beforeend',`<dialog class="wide-dialog" id="estimateExtrasDialog" aria-labelledby="estimateExtrasTitle"><div class="dialog-heading"><h2 id="estimateExtrasTitle">Optional extras</h2><button type="button" class="close" data-close aria-label="Close optional extras">×</button></div><form id="estimateExtrasForm"><div class="dialog-body"><p class="hint">Choose what to suggest on this estimate. The total covers the work already selected.</p><div id="estimateExtrasChoices" class="fields two"></div></div><div class="dialog-footer"><button type="submit" class="btn">Create estimate</button></div></form></dialog>`);
+$('estimateExtrasForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  const suggestions=new FormData(event.currentTarget).getAll('suggestion');
+  $('estimateExtrasDialog').close();
+  saveDocument('estimate',suggestions);
+});
 function download(content,filename,type){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
-function walkthroughText(){return ['MG CLEANERS — ESTIMATE WALKTHROUGH',`Client: ${draft.client||'Not entered'}`,`Date: ${draft.visitDate}`,draft.windowsOnly?'WINDOW / EXTRAS-ONLY SERVICE':TYPES[draft.cleanType],draft.windowsOnly?'':`Home condition: ${CONDITIONS[draft.condition]}`,FREQUENCIES[draft.frequency].label,'',...(draft.windowsOnly?[]:roomDescriptions(draft)),draft.bedPolicy?'Beds requested: '+draft.beds:'',bedPolicyText(draft.bedPolicy),'',`Windows: ${draft.counts.windows}`,...draft.custom.map(e=>`${e.name}: ${draft.counts[e.id]}`),...draft.extras.map(e=>`${e.name}${e.condition?' · '+CONDITIONS[e.condition]:''}: ${e.quantity} × ${cents(e.price)===null?'price not set':money(cents(e.price))}`),'','CLIENT REQUESTS / NOTES',draft.notes||'None recorded',!draft.windowsOnly&&draft.scopeText?'\nSERVICE SCOPE\n'+draft.scopeText:''].join('\n');}
+function walkthroughText(){return ['MG CLEANERS — ESTIMATE WALKTHROUGH',`Client: ${draft.client||'Not entered'}`,`Date: ${draft.visitDate}`,cleaningService(draft),draft.windowsOnly?'':`Home condition: ${CONDITIONS[draft.condition]}`,FREQUENCIES[draft.frequency].label,'',...(draft.windowsOnly?[]:[...roomDescriptions(draft),floorDescription(draft)].filter(Boolean)),draft.bedPolicy?'Beds requested: '+draft.beds:'',bedPolicyText(draft.bedPolicy),'',`Windows: ${draft.counts.windows}`,...draft.custom.map(e=>`${e.name}: ${draft.counts[e.id]}`),...draft.extras.map(e=>`${e.name}${e.condition?' · '+CONDITIONS[e.condition]:''}: ${e.quantity} × ${cents(e.price)===null?'price not set':money(cents(e.price))}`),'','CLIENT REQUESTS / NOTES',draft.notes||'None recorded',!draft.windowsOnly&&draft.scopeText?'\nSERVICE SCOPE\n'+documentScope(draft).map(group=>group.title+'\n'+group.items.join('\n')).join('\n\n'):''].join('\n');}
 
 document.addEventListener('focusin',e=>{if(e.target.matches('[data-field],[data-extra],[data-rate]')){focusSnapshot=clone(draft);editedInput=null;}});
 document.addEventListener('input',e=>{
@@ -214,7 +226,8 @@ document.addEventListener('click',async event=>{
   else if(action==='removeItem'){if(confirm('Remove this counted item?'))commitMutation(()=>{draft.custom=draft.custom.filter(x=>x.id!==id);delete draft.counts[id];});}
   else if(action==='undo'){if(!history.length)return;draft=history.pop();persist();render();message('Last change undone.');}
   else if(action==='new')startNewWalkthrough();
-  else if(action==='estimate'||action==='invoice')saveDocument(action);
+  else if(action==='estimate')createEstimate();
+  else if(action==='invoice')saveDocument('invoice');
   else if(action==='walkthrough'){download(walkthroughText(),'MG_Walkthrough_'+today()+'.txt','text/plain;charset=utf-8');message('Walkthrough text downloaded. Private notes are excluded.');}
   else if(action==='openRecord'){const record=office.records.find(x=>x.id===id);if(record){$('recordsDialog').close();showDocument(record);}}
   else if(action==='deleteRecord'){const record=office.records.find(x=>x.id===id);if(record&&confirm(`Delete ${record.number} from this device? Export a backup first if you need a copy.`)){const next={...office,records:office.records.filter(x=>x.id!==id)};if(write(DATA_KEY,next)){office=next;renderRecords();renderSummary();}}}
@@ -251,6 +264,8 @@ quoteUI=initQuoteTools({
 workspaceUI=initWorkspaceUI({office:()=>office,draft:()=>draft,escape,showSettings,featureUI,newWalkthrough:startNewWalkthrough,mutate:fn=>commitMutation(fn)});
 serviceUI=initServiceOptions({office:()=>office,draft:()=>draft,escape,priceInput,uid,persist,remember,mutate:fn=>commitMutation(fn),updateSummary:renderSummary});
 quoteSettingsUI=initQuoteSettings({priceInput,escape,uid});
+extraSettingsUI=initExtraSettings({priceInput,escape,uid});
+floorUI=initFloorScope({draft:()=>draft,settings:()=>office.settings,mutate:commitMutation,escape,priceInput});
 estimateUI=initEstimateDraftUI({office:()=>office,draft:()=>draft,escape,uid,persist,message,refresh:render,replaceDraft:value=>commitMutation(()=>draft=value),saveOffice:next=>{if(!write(DATA_KEY,next))return false;office=next;renderSummary();return true;}});
 if(initialProblem)warn(initialProblem);
 render();message('Ready · saved on this device.');

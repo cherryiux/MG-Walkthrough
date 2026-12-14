@@ -1,7 +1,7 @@
-import {WINDOW_SERVICES,isWindowExtra} from './catalog.mjs?v=14';
-import {setWindowCounts} from './window-services.mjs?v=14';
-import {automaticBase,DEFAULT_ROOMS,normalizeRoomPricing} from './estimator.mjs?v=14';
-import {ROOMS,money,cents,quantity,roomDescriptions} from './pricing.mjs?v=14';
+import {WINDOW_SERVICES,isWindowExtra} from './catalog.mjs?v=16';
+import {setWindowCounts} from './window-services.mjs?v=16';
+import {automaticBase,DEFAULT_ROOMS,normalizeRoomPricing} from './estimator.mjs?v=16';
+import {ROOMS,money,cents,quantity,roomDescriptions} from './pricing.mjs?v=16';
 
 export function initQuoteTools(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
@@ -18,6 +18,7 @@ export function initQuoteTools(ctx){
  $('mobileTotal').insertAdjacentHTML('afterend','<span id="mobilePriceNote" class="mobile-price-note"></span>');
  const settingsHeading=$('baseSettings').previousElementSibling.previousElementSibling;settingsHeading.textContent='Reference home prices · optional';$('baseSettings').previousElementSibling.textContent='Optional prices for 3 bedrooms, 2 bathrooms, 1 kitchen, and 1 living/dining area. Other room selections scale from these. Blank fields use the starter model below.';
  $('baseSettings').insertAdjacentHTML('afterend','<details class="scope" id="roomPricingSettings"><summary>Room-pricing formula & condition adjustments</summary><p class="hint">Editable starting weights, calibrated to the saved 93612 provider examples. Standard starts around $260 for the reference home. These weights are model assumptions; review them for your business.</p><div id="roomRateFields" class="fields two"></div><h3>Service multipliers</h3><div id="serviceFactorFields" class="fields two"></div><h3>Condition multipliers</h3><div id="conditionFactorFields" class="fields three"></div><label for="room-round">Round the calculated base to</label><select id="room-round" name="room-round"><option value="1">Nearest $1</option><option value="5">Nearest $5</option><option value="10">Nearest $10</option></select><p class="hint">Setup and room weights are scaled by the reference price, cleaning type, and condition. Setup applies once when any house rooms are selected. Excluded rooms cost $0. Your frequency discount applies afterward to house cleaning only.</p></details>');
+ $('roomRateFields').insertAdjacentHTML('afterend',`<div id="floorRateSettings"><label for="defaultFloorRoomRate">Floors-only price per room</label>${ctx.priceInput('id="defaultFloorRoomRate" name="floorRoomRate"','','Set rate')}<p class="hint">Used for new room-priced quotes. Floors-only rooms use this flat rate before the visit discount and final rounding. The base charge applies once.</p></div>`);
  document.querySelector('.editor').insertAdjacentHTML('afterbegin','<p class="notice" id="legacyJobMode" hidden>This saved quote has no house-cleaning charge. <button type="button" class="text-button" data-action="restoreHouse">Add home cleaning</button></p>');
  let modeWasWindows=null;
  function rateFor(id){return Object.hasOwn(ctx.draft().windowRates,id)?ctx.draft().windowRates[id]:ctx.office().settings.extraPrices[id];}
@@ -36,10 +37,10 @@ export function initQuoteTools(ctx){
  function renderSummary(){const d=ctx.draft(),auto=automaticBase(d,ctx.office().settings);$('houseCleaningCard').hidden=d.windowsOnly;oldScope.hidden=d.windowsOnly;
   $('legacyJobMode').hidden=!d.windowsOnly;
   if(modeWasWindows!==d.windowsOnly){if(d.windowsOnly)$('windowPanel').open=true;modeWasWindows=d.windowsOnly;}
-  $('roomSelectionSummary').textContent=roomDescriptions(d).join(' · ')||'No house rooms selected. Add only the rooms being cleaned.';
+  $('roomSelectionSummary').textContent=roomDescriptions(d).join(' · ')||'No full-clean rooms selected.';
   const adjusted=d.adjustmentCents?` · ${d.adjustmentCents>0?'+':'−'}${money(Math.abs(d.adjustmentCents))} adjustment`:'';
   const roomMethod=!d.pricingMethod||d.pricingMethod==='room';
-  $('autoPriceHint').textContent=d.pricingMode==='auto'?(auto.amount===null?(auto.missing?.length?'Enter '+auto.missing.join(', ')+'.':auto.missingRooms?.length?'Set the room weight for '+auto.missingRooms.join(', ')+'.':'Set a reference price or service multiplier for this cleaning type.'):(roomMethod?'Automatic room price':d.pricingMethod==='hourly'?'Hourly estimate':'Square-foot estimate')+adjusted+' · edit to adjust.'): 'Fixed quote · use calculated price to reprice this visit.';
+  $('autoPriceHint').textContent=d.pricingMode==='auto'?(auto.amount===null?(auto.missing?.length?'Enter '+auto.missing.join(', ')+'.':auto.missingFloorRate?'Set the room rate under Floors only.':auto.missingRooms?.length?'Set the room weight for '+auto.missingRooms.join(', ')+'.':'Set a reference price or service multiplier for this cleaning type.'):(roomMethod?'Automatic room price':d.pricingMethod==='hourly'?'Hourly estimate':'Square-foot estimate')+adjusted+' · edit to adjust.'): 'Fixed quote · use calculated price to reprice this visit.';
   $('autoPriceButton').textContent=auto.amount===null?'Use calculated pricing':'Use calculated '+money(auto.amount);$('autoPriceButton').hidden=d.pricingMode==='auto'&&!d.adjustmentCents;$('fixedPriceButton').hidden=d.pricingMode==='manual';
   if(document.activeElement!==$('basePrice'))$('basePrice').value=d.basePrice;
  }
@@ -49,7 +50,7 @@ export function initQuoteTools(ctx){
   if(action==='restoreHouse')ctx.mutate(()=>ctx.draft().windowsOnly=false);
   else if(action==='copyInsideCount'){$('windowBulkCount').value=ctx.draft().extras.filter(x=>x.presetId==='interiorWindows').reduce((sum,x)=>sum+quantity(x.quantity),0);$('windowBulkStatus').textContent='Inside count copied. Select the services you want, then Apply count.';}
   else if(action==='applyWindowCount'){const ids=[...document.querySelectorAll('[data-bulk-service]:checked:not(:disabled)')].map(x=>x.dataset.bulkService),field=$('windowBulkCount');if(!ids.length||!field.value||!field.checkValidity()){$('windowBulkStatus').textContent='Enter a whole count and select at least one service.';return;}try{const d=ctx.draft();for(const id of ids)if(d.extras.filter(x=>x.presetId===id).length>1)throw new Error('Multiple saved rates: adjust those rows separately to keep their prices.');ctx.mutate(()=>setWindowCounts(d,ids,field.value,ctx.office().settings.extraPrices,ctx.uid));$('windowBulkStatus').textContent='Count applied to the selected services.';}catch(error){$('windowBulkStatus').textContent=error.message;}}
-  else if(action==='clearRooms')ctx.mutate(()=>{for(const key of Object.keys(ROOMS))ctx.draft().rooms[key]=0;for(const room of ctx.draft().customRooms)room.count=0;});
+  else if(action==='clearRooms')ctx.mutate(()=>{const d=ctx.draft();for(const key of Object.keys(ROOMS))d.rooms[key]=0;for(const room of d.customRooms)room.count=0;d.floorRooms={};});
   else if(action==='autoPrice')ctx.mutate(()=>{ctx.draft().pricingMode='auto';ctx.draft().adjustmentCents=0;});
   else if(action==='fixedPrice')ctx.mutate(()=>{ctx.draft().pricingMode='manual';ctx.draft().adjustmentCents=0;});
   else if(action==='windowCount'){const service=WINDOW_SERVICES.find(x=>x.id===button.dataset.kind);if(!service)return;ctx.mutate(()=>{const d=ctx.draft();let extra=id?d.extras.find(x=>x.id===id):d.extras.find(x=>x.presetId===service.id);if(!extra&&Number(button.dataset.delta)>0){extra={id:ctx.uid(),name:service.name,presetId:service.id,condition:'',quantity:0,price:rateFor(service.id)};d.extras.push(extra);}if(extra){const next=quantity(extra.quantity+Number(button.dataset.delta));if(next===0){d.windowRates[service.id]=extra.price;d.extras=d.extras.filter(x=>x.id!==extra.id);}else extra.quantity=next;}});}

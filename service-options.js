@@ -1,5 +1,5 @@
-import {quantity,money,cents} from './pricing.mjs?v=14';
-import {normalizeRoomShortcuts,normalizeRoomPriceChoices,roomChoicePrice} from './room-options.mjs?v=14';
+import {quantity,money,cents} from './pricing.mjs?v=16';
+import {normalizeRoomShortcuts,normalizeRoomPriceChoices,roomChoicePrice} from './room-options.mjs?v=16';
 
 export function initServiceOptions(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
@@ -26,7 +26,7 @@ export function initServiceOptions(ctx){
   if(existing&&(editingId||cents(existing.price)!==cents(price))){$('roomEditorError').textContent='That room already exists at its saved rate. Edit its room card to change the rate, or use a different custom name.';return;}
   ctx.mutate(()=>{const room=d.customRooms.find(r=>r.id===editingId);if(room){room.name=name;room.price=price;}else if(existing)existing.count=quantity(existing.count+1);else d.customRooms.push({id:'room-'+ctx.uid(),name,price,count:1});});$('roomEditorDialog').close();
  });
- $('removeCustomRoom').addEventListener('click',()=>{ctx.mutate(()=>ctx.draft().customRooms=ctx.draft().customRooms.filter(r=>r.id!==editingId));$('roomEditorDialog').close();});
+ $('removeCustomRoom').addEventListener('click',()=>{ctx.mutate(()=>{const d=ctx.draft();d.customRooms=d.customRooms.filter(r=>r.id!==editingId);delete d.floorRooms?.[editingId];});$('roomEditorDialog').close();});
  function drawSettings(){
   $('roomShortcutChips').innerHTML=shortcutDraft.map((name,i)=>`<span class="setting-chip">${e(name)}<button type="button" data-room-setting="removeName" data-index="${i}" aria-label="Remove ${e(name)} shortcut">×</button></span>`).join('')||'<p class="hint">Custom room names are still available.</p>';
   $('roomPriceChips').innerHTML=priceDraft.map((price,i)=>`<span class="setting-chip">${e(money(cents(price)))}<button type="button" data-room-setting="removePrice" data-index="${i}" aria-label="Remove ${e(money(cents(price)))} price choice">×</button></span>`).join('')||'<p class="hint">Enter a custom amount when adding a room.</p>';

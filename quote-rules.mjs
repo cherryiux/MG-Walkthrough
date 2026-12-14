@@ -1,4 +1,4 @@
-import {normalizeRoomPricing} from './estimator.mjs?v=14';
+import {normalizeRoomPricing} from './estimator.mjs?v=16';
 
 export const PRICING_METHODS = {room:'By room', hourly:'Hourly', area:'By square foot'};
 export const CLEANING_TYPES = {standard:'Standard cleaning',deep:'Deep cleaning',move:'Move-in / move-out',construction:'Post-construction'};
@@ -17,6 +17,7 @@ export function normalizeQuoteRules(raw) {
   return {
     method: Object.hasOwn(PRICING_METHODS,raw?.method) ? raw.method : 'room',
     roomPricing: normalizeRoomPricing(raw?.roomPricing),
+    floorRoomRate: numericField(raw?.floorRoomRate,1000000),
     basePrices: perType(type => numericField(raw?.basePrices?.[type],1000000)),
     hourlyRates: perType(type => numericField(raw?.hourlyRates?.[type],1000000)),
     areaRates: perType(type => numericField(raw?.areaRates?.[type],1000000,4)),
@@ -37,7 +38,10 @@ export function documentOptions(raw) {
   return {
     visibility:Object.hasOwn(VISIBILITY,raw?.visibility) ? raw.visibility : 'scope',
     includeChecklist:raw?.includeChecklist !== false,
-    offerExtras:raw?.offerExtras === true
+    offerExtras:raw?.offerExtras === true,
+    optionalExtraExclusions:Array.isArray(raw?.optionalExtraExclusions)
+      ? [...new Set(raw.optionalExtraExclusions.filter(id=>typeof id==='string'&&/^[\w-]{1,86}$/.test(id)))]
+      : ['largePet','bedMaking']
   };
 }
 

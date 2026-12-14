@@ -1,6 +1,6 @@
-import {TYPES,money,bedPolicyText} from './pricing.mjs?v=14';
-import {parseChecklist} from './catalog.mjs?v=14';
-import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE} from './customer-documents.mjs?v=14';
+import {TYPES,money,bedPolicyText} from './pricing.mjs?v=16';
+import {parseChecklist} from './catalog.mjs?v=16';
+import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE} from './customer-documents.mjs?v=16';
 
 let fonts=null,loading=null;
 const pdfUrls=new WeakMap();
@@ -40,8 +40,8 @@ function writer(business,title,number=''){
  header();return {paragraph,section,bullet,total,finish};
 }
 const filename=value=>(String(value).normalize('NFKD').replace(/[^a-z0-9_-]+/gi,'_').replace(/^_+|_+$/g,'').slice(0,100)||'MG_Cleaners');
-export function checklistPdf({settings,type,text,bedPolicy}){
- const title=TYPES[type]||TYPES.standard,w=writer(settings,'Service checklist');
+export function checklistPdf({settings,type,title=TYPES[type]||TYPES.standard,text,bedPolicy}){
+ const w=writer(settings,'Service checklist');
  w.paragraph(title,{size:18,bold:true,gap:5});
  if(['standard','deep'].includes(type)&&bedPolicy)w.paragraph(bedPolicyText(bedPolicy),{size:10,gap:5});
  for(const group of parseChecklist(text)){if(group.title.toLowerCase()==='summary'){w.paragraph(group.items.join(' '),{size:11,gap:5});continue;}w.section(group.title);group.items.forEach(w.bullet);}
@@ -51,12 +51,12 @@ export function documentPdf(document){
  const m=customerDocumentModel(document),w=writer({businessName:m.businessName,contact:m.contact},m.title,m.number);
  w.paragraph('PREPARED FOR',{size:8,bold:true});w.paragraph(m.client,{size:13,bold:true});w.paragraph([m.address,m.phone].filter(Boolean).join('\n'),{size:10});
  w.paragraph(['Issued '+m.issued,m.serviceDate?'Cleaning '+m.serviceDate:'',m.dueDate?'Due '+m.dueDate:'',m.frequency].filter(Boolean).join(' · '),{size:9,gap:5});
- w.section(m.service);w.paragraph(m.rooms.join(' · '));w.paragraph(m.bedPolicy);
+ w.section(m.service);w.paragraph(m.rooms.join(' · '));w.paragraph(m.floorWork);w.paragraph(m.bedPolicy);
  if(m.extras.length){w.section('Additional requested work');m.extras.forEach(w.bullet);}
  if(m.breakdown.length){w.section('Price breakdown');m.breakdown.forEach(w.bullet);}
  w.total(m.totalLabel,m.total);
  if(m.optionalExtras.length){w.section('Optional extras');w.paragraph(OPTIONAL_EXTRAS_NOTE);m.optionalExtras.forEach(w.bullet);}
- if(m.scope.length){w.section('Included cleaning services');for(const group of m.scope){if(group.title.toLowerCase()==='summary')w.paragraph(group.items.join(' '));else{w.section(group.title);group.items.forEach(w.bullet);}}}
+ if(m.scope.length){w.section(m.scopeLabel);for(const group of m.scope){if(group.title.toLowerCase()==='summary')w.paragraph(group.items.join(' '));else{w.section(group.title);group.items.forEach(w.bullet);}}}
  if(m.notes){w.section('Client requests & notes');w.paragraph(m.notes);}
  if(m.payment){w.section('Payment instructions');w.paragraph(m.payment);}
  w.paragraph(m.about,{size:9});w.paragraph('Thank you for choosing '+m.businessName+'.',{size:10,gap:0});

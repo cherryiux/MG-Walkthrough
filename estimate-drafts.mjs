@@ -1,4 +1,4 @@
-import {migrate,clone} from './pricing.mjs?v=14';
+import {migrate,clone} from './pricing.mjs?v=16';
 
 export function normalizeEstimateDrafts(raw=[]){
  if(!Array.isArray(raw))throw new Error('The estimate draft list is invalid.');
