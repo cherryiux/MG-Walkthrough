@@ -1,5 +1,5 @@
-import {CONDITIONS,extraRate,hasConditionRates} from './pricing.mjs?v=18';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,isDishesName} from './catalog.mjs?v=18';
+import {CONDITIONS,extraRate,hasConditionRates} from './pricing.mjs?v=19';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,isDishesName} from './catalog.mjs?v=19';
 
 export function initExtraSettings({escape,priceInput,uid}) {
   const $=id=>document.getElementById(id);
@@ -10,13 +10,19 @@ export function initExtraSettings({escape,priceInput,uid}) {
     <div class="add-row"><input id="newExtraPreset" aria-label="New preset name" maxlength="100" placeholder="e.g. Clean blinds">
     <button type="button" class="btn secondary" id="addExtraPreset">Add preset</button></div>
     <div id="extraOrderList" class="extra-settings-list"></div>`);
+  section('customer').insertAdjacentHTML('beforeend',`
+    <details class="scope" id="estimatePresetSettings">
+      <summary>Default optional extras <span id="estimatePresetCount"></span></summary>
+      <p class="hint">Checked extras are selected when you create an estimate. You can change that estimate’s list before saving.</p>
+      <div id="estimatePresetList" class="fields two"></div>
+    </details>`);
   const order=$('extraOrderList'),windows=$('windowSettings');
   const windowPresets=EXTRA_PRESETS.filter(preset=>isWindowExtra({presetId:preset.id}));
+  let exclusions=new Set();
   function toggles(preset,settings) {
     const id=preset.id;
     return `<div class="preset-toggles">
       <label class="setting-check"><input type="checkbox" name="show-${id}" ${settings.hiddenExtras.includes(id)?'':'checked'}> Show in walkthrough</label>
-      <label class="setting-check"><input type="checkbox" name="offer-${id}" ${settings.documentOptions.optionalExtraExclusions.includes(id)?'':'checked'}> Suggest on estimates</label>
     </div>`;
   }
   function price(name,label,rate) {
@@ -26,7 +32,7 @@ export function initExtraSettings({escape,priceInput,uid}) {
     const id=preset.id,custom=id.startsWith('extra-');
     const heading=custom?`<label class="sr-only" for="name-${id}">Preset name</label><input id="name-${id}" name="name-${id}" value="${escape(preset.name)}" maxlength="100" required>`:`<strong>${escape(preset.name)}</strong>`;
     const rates=hasConditionRates(id)?`<div class="fields three">${Object.entries(CONDITIONS).map(([condition,label])=>price(id+'-'+condition,label,extraRate(settings,id,condition))).join('')}</div>`:price('preset-'+id,'Price '+preset.unit,extraRate(settings,id));
-    return `<section class="extra-setting" data-preset-row="${id}"><div class="preset-heading">${heading}
+    return `<section class="extra-setting" data-preset-row="${id}" data-preset-name="${escape(preset.name)}"><div class="preset-heading">${heading}
       <div class="reorder-controls"><button type="button" data-move="up" aria-label="Move ${escape(preset.name)} up">↑</button><button type="button" data-move="down" aria-label="Move ${escape(preset.name)} down">↓</button></div></div>
       ${rates}${toggles(preset,settings)}${custom?'<button type="button" class="text-button" data-remove-preset>Remove preset</button>':''}</section>`;
   }
@@ -36,6 +42,24 @@ export function initExtraSettings({escape,priceInput,uid}) {
       item.querySelector('[data-move=down]').disabled=!item.nextElementSibling;
     }
   }
+  function drawEstimatePresets(){
+    const rows=Array.from(order.children,item=>({
+      id:item.dataset.presetRow,
+      name:item.querySelector('input[name^=name-]')?.value.trim()||item.dataset.presetName
+    }));
+    const available=[...rows,...windowPresets].filter(preset=>$('settingsForm').elements.namedItem('show-'+preset.id)?.checked);
+    $('estimatePresetList').innerHTML=available.map(({id,name})=>`<label class="setting-check"><input type="checkbox" data-estimate-preset="${id}" ${exclusions.has(id)?'':'checked'}> ${escape(name)}</label>`).join('');
+    $('estimatePresetCount').textContent=available.filter(preset=>!exclusions.has(preset.id)).length+' selected';
+  }
+  $('estimatePresetList').addEventListener('change',event=>{
+    const input=event.target,id=input.dataset.estimatePreset;
+    if(input.checked)exclusions.delete(id);
+    else exclusions.add(id);
+    $('estimatePresetCount').textContent=$('estimatePresetList').querySelectorAll('input:checked').length+' selected';
+  });
+  for(const list of [order,windows])list.addEventListener('change',event=>{
+    if(event.target.matches('input[name^=show-],input[name^=name-]'))drawEstimatePresets();
+  });
   function addPreset(){
     const input=$('newExtraPreset'),name=input.value.trim();
     if(!name)return;
@@ -45,9 +69,10 @@ export function initExtraSettings({escape,priceInput,uid}) {
       return;
     }
     const preset={id:'extra-'+uid(),name,unit:'per item'};
-    order.insertAdjacentHTML('afterbegin',row(preset,{extraPrices:{},hiddenExtras:[],documentOptions:{optionalExtraExclusions:[]}}));
+    order.insertAdjacentHTML('afterbegin',row(preset,{extraPrices:{},hiddenExtras:[]}));
     input.value='';
     updateArrows();
+    drawEstimatePresets();
     $('preset-'+preset.id).focus();
   }
   $('addExtraPreset').addEventListener('click',addPreset);
@@ -61,16 +86,19 @@ export function initExtraSettings({escape,priceInput,uid}) {
     else if(button.dataset.move==='up')item.previousElementSibling.before(item);
     else item.nextElementSibling.after(item);
     updateArrows();
+    drawEstimatePresets();
     if(!button.disabled)button.focus({preventScroll:true});
     $('settingsStatus').textContent='';
   });
   return {
     settingsOpened(settings){
+      exclusions=new Set(settings.documentOptions.optionalExtraExclusions);
       $('newExtraPreset').value='';
       $('newExtraPreset').setCustomValidity('');
       windows.innerHTML=windowPresets.map(preset=>`<div class="extra-setting">${price('preset-'+preset.id,preset.name+' · per window',extraRate(settings,preset.id))}${toggles(preset,settings)}</div>`).join('');
       order.innerHTML=orderedExtras(settings).filter(preset=>!isWindowExtra({presetId:preset.id})).map(preset=>row(preset,settings)).join('');
       updateArrows();
+      drawEstimatePresets();
     },
     settingsValues(form){
       const extraOrder=Array.from(order.children,item=>item.dataset.presetRow);
@@ -86,7 +114,7 @@ export function initExtraSettings({escape,priceInput,uid}) {
         ovenConditionPrices:{light:read('oven-light'),heavy:read('oven-heavy')},
         dishesConditionPrices:{light:read('dishes-light'),heavy:read('dishes-heavy')},
         hiddenExtras:allIds.filter(id=>!form.has('show-'+id)),
-        optionalExtraExclusions:allIds.filter(id=>!form.has('offer-'+id)),
+        optionalExtraExclusions:allIds.filter(id=>exclusions.has(id)),
       };
     }
   };

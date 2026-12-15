@@ -1,43 +1,146 @@
-import {TYPES,money,bedPolicyText} from './pricing.mjs?v=18';
-import {parseChecklist} from './catalog.mjs?v=18';
-import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE} from './customer-documents.mjs?v=18';
+import {TYPES,money,bedPolicyText} from './pricing.mjs?v=19';
+import {parseChecklist} from './catalog.mjs?v=19';
+import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE} from './customer-documents.mjs?v=19';
 
-let fonts=null,loading=null;
+let fonts=null,logoImage=null,wordmark=null,loading=null;
 const pdfUrls=new WeakMap();
+const logoURL=new URL('./assets/hummingbird.svg',import.meta.url);
 function base64(buffer){const bytes=new Uint8Array(buffer);let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(binary);}
+export async function documentLogoData(){
+ const response=await fetch(logoURL);
+ if(!response.ok)throw new Error('The hummingbird logo could not be loaded.');
+ return 'data:image/svg+xml;base64,'+base64(await response.arrayBuffer());
+}
+async function prepareLogo(){
+ const image=new Image();image.src=await documentLogoData();await image.decode();
+ const canvas=document.createElement('canvas');canvas.width=360;canvas.height=278;
+ canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+ return canvas.toDataURL('image/png');
+}
+function prepareWordmark(){
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ const font='600 80px Georgia, serif',label='MG CLEANERS';
+ ctx.font=font;
+ canvas.width=Math.ceil(ctx.measureText(label).width)+8;
+ canvas.height=98;
+ ctx.font=font;ctx.fillStyle='#102c1d';ctx.fillText(label,4,78);
+ return {data:canvas.toDataURL('image/png'),ratio:canvas.width/canvas.height};
+}
 export function preparePdf(){
- if(fonts)return Promise.resolve();
- if(!loading)loading=Promise.all(['Regular','Bold'].map(async weight=>{const response=await fetch(new URL(`./vendor/Lato-${weight}.ttf`,import.meta.url));if(!response.ok)throw new Error('PDF fonts could not be loaded. Reconnect and retry.');return base64(await response.arrayBuffer());})).then(values=>{if(!globalThis.jspdf?.jsPDF)throw new Error('The PDF tool did not load. Refresh the app and retry.');fonts=values;}).catch(error=>{loading=null;throw error;});
+ if(fonts&&logoImage)return Promise.resolve();
+ if(!loading)loading=Promise.all([...['Regular','Bold'].map(async weight=>{const response=await fetch(new URL(`./vendor/Lato-${weight}.ttf`,import.meta.url));if(!response.ok)throw new Error('PDF fonts could not be loaded. Reconnect and retry.');return base64(await response.arrayBuffer());}),prepareLogo()]).then(([regular,bold,logo])=>{if(!globalThis.jspdf?.jsPDF)throw new Error('The PDF tool did not load. Refresh the app and retry.');wordmark=prepareWordmark();fonts=[regular,bold];logoImage=logo;}).catch(error=>{loading=null;throw error;});
  return loading;
 }
 export function readyPdfButtons(root=document){
  const buttons=[...root.querySelectorAll('[data-pdf]')];buttons.forEach(b=>b.disabled=true);
  return preparePdf().then(()=>{buttons.forEach(b=>{b.disabled=false;b.removeAttribute('title');});}).catch(error=>{buttons.forEach(b=>{b.disabled=false;b.title=error.message;});});
 }
-function writer(business,title,number=''){
+function writer(business,title,number='',compact=false){
  if(!fonts)throw new Error('PDF preparation is still finishing. Try again in a moment.');
- const doc=new globalThis.jspdf.jsPDF({unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true});
+ const doc=new globalThis.jspdf.jsPDF({unit:'mm',format:compact?'letter':'a4',compress:true,putOnlyUsedFonts:true});
  doc.addFileToVFS('Lato-Regular.ttf',fonts[0]);doc.addFont('Lato-Regular.ttf','Lato','normal');doc.addFileToVFS('Lato-Bold.ttf',fonts[1]);doc.addFont('Lato-Bold.ttf','Lato','bold');
  doc.setProperties({title:title+(number?' '+number:''),author:business.businessName||'MG Cleaners',creator:'MG Cleaners'});
- const height=297,left=20,right=190,ink=[16,44,29],muted=[100,114,103];let y=22,activeSection='';
+ const height=doc.internal.pageSize.getHeight(),left=compact?15:20,right=doc.internal.pageSize.getWidth()-left,width=right-left;
+ const ink=[16,44,29],muted=[100,114,103],limit=height-(compact?18:24);
+ let y=22,activeSection='';
  function style(size=10,bold=false,color=ink){doc.setFont('Lato',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);}
  function header(continued=false){
-  style(continued?11:18,true);const name=doc.splitTextToSize(business.businessName||'MG Cleaners',continued?125:105);doc.text(name,left,continued?19:23);let bottom=(continued?19:23)+(name.length-1)*(continued?5:7);
+  const branded=Boolean(number),nameLeft=branded&&!continued?left+17:left;
+  const size=continued?11:18;
+  style(size,true);
+  if(branded){doc.setFont('times','bold');if(!continued)doc.addImage(logoImage,'PNG',left,12,14,10.8,'hummingbird');}
+  const businessName=business.businessName||'MG Cleaners';
+  const name=doc.splitTextToSize(branded?businessName.toUpperCase():businessName,width-(nameLeft-left)-60);
+  const baseline=continued?17:21;
+  if(branded&&!continued&&businessName.toUpperCase()==='MG CLEANERS'){
+   const markHeight=8;
+   doc.addImage(wordmark.data,'PNG',nameLeft,baseline-markHeight*.8,markHeight*wordmark.ratio,markHeight,'wordmark');
+   doc.text(name,nameLeft,baseline,{renderingMode:'invisible'});
+  }else doc.text(name,nameLeft,baseline);
+  let bottom=baseline+(name.length-1)*(continued?5:7);
   style(9,true);doc.text(title.toUpperCase(),right,19,{align:'right'});
   if(number){style(8);const lines=doc.splitTextToSize(number,57);doc.text(lines,right,24,{align:'right'});bottom=Math.max(bottom,24+(lines.length-1)*4);}
-  if(!continued&&business.contact){style(9,false,muted);const lines=doc.splitTextToSize(business.contact,170);doc.text(lines,left,bottom+7);bottom+=7+(lines.length-1)*4.5;}
-  doc.setDrawColor(176,140,81);doc.setLineWidth(.35);doc.line(left,bottom+6,right,bottom+6);y=bottom+15;
+  if(!continued&&business.contact){style(9,false,muted);const lines=doc.splitTextToSize(business.contact,width);doc.text(lines,left,bottom+6);bottom+=6+(lines.length-1)*4;}
+  doc.setDrawColor(176,140,81);doc.setLineWidth(.35);doc.line(left,bottom+4,right,bottom+4);y=bottom+(compact?10:14);
  }
- function ensure(space,repeat=true){if(y+space>height-24){doc.addPage();header(true);if(repeat&&activeSection){style(11,true);const lines=doc.splitTextToSize(activeSection+' (continued)',170);doc.text(lines,left,y);y+=lines.length*5.3+3;}}}
- function paragraph(text,{size=10,bold=false,color=ink,indent=0,gap=3}={}){
-  if(!text)return;style(size,bold,color);const lines=doc.splitTextToSize(String(text),170-indent),lineHeight=size*.48;
-  for(const line of lines){ensure(lineHeight);style(size,bold,color);doc.text(line,left+indent,y);y+=lineHeight;}y+=gap;
+ function ensure(space,repeat=true){if(y+space>limit){doc.addPage();header(true);if(repeat&&activeSection){style(11,true);const lines=doc.splitTextToSize(activeSection+' (continued)',width);doc.text(lines,left,y);y+=lines.length*5.3+3;}}}
+ function paragraph(text,{size=compact?9.5:10,bold=false,color=ink,indent=0,gap=compact?2:3,align='left',serif=false}={}){
+  if(!text)return;
+  const setStyle=()=>{style(size,bold,color);if(serif)doc.setFont('times',bold?'bold':'normal');};
+  setStyle();const lines=doc.splitTextToSize(String(text),width-indent),lineHeight=size*(compact?.40:.48);
+  for(const line of lines){ensure(lineHeight,align!=='right');setStyle();doc.text(line,align==='right'?right:left+indent,y,{align});y+=lineHeight;}
+  y+=gap;
  }
- function section(title){ensure(16,false);activeSection=title;y+=3;paragraph(title,{size:11,bold:true,gap:3});}
- function bullet(text){style(10);const lines=doc.splitTextToSize(String(text),165);ensure(Math.min(lines.length*4.6+1,35));for(let i=0;i<lines.length;i++){ensure(4.6);style(10);if(i===0)doc.text('-',left,y);doc.text(lines[i],left+5,y);y+=4.6;}y+=.8;}
- function total(label,amount){ensure(26);y+=3;doc.setFillColor(241,245,238);doc.roundedRect(left,y-3,170,19,2,2,'F');style(11,true);doc.text(label,left+6,y+8);style(16,true);doc.text(money(amount),right-6,y+8,{align:'right'});y+=25;}
+ function section(title){ensure(compact?12:16,false);activeSection=title;y+=compact?1.5:3;paragraph(title,{size:11,bold:true,gap:compact?2:3});}
+ function bullet(text){style(10);const lines=doc.splitTextToSize(String(text),width-5);ensure(Math.min(lines.length*4.6+1,35));for(let i=0;i<lines.length;i++){ensure(4.6);style(10);if(i===0)doc.text('-',left,y);doc.text(lines[i],left+5,y);y+=4.6;}y+=.8;}
+ function total(label,amount){const box=compact?13:19;ensure(box+7);y+=2;doc.setFillColor(241,245,238);doc.roundedRect(left,y-3,width,box,2,2,'F');style(11,true);doc.text(label,left+5,y+(compact?5:8));style(16,true);doc.text(money(amount),right-5,y+(compact?5:8),{align:'right'});y+=box+5;}
+ function checklist(groups,reserve=0){
+  const columnGap=7,columnWidth=(width-columnGap)/2;
+  const summary=groups.filter(group=>group.title.toLowerCase()==='summary');
+  for(const group of summary)paragraph(group.items.join(' '),{size:9,gap:2});
+  const body=groups.filter(group=>!summary.includes(group));
+  const layout=scale=>{
+   const titleSize=9*scale,itemSize=8.6*scale,titleLine=3.8*scale,itemLine=3.45*scale,itemGap=.35*scale,groupGap=2.4*scale;
+   const blocks=body.map(group=>{
+    style(titleSize,true);const title=doc.splitTextToSize(group.title,columnWidth);
+    style(itemSize);const items=group.items.map(item=>doc.splitTextToSize(item,columnWidth-3.5));
+    const height=title.length*titleLine+items.reduce((sum,lines)=>sum+lines.length*itemLine+itemGap,0)+groupGap;
+    return {title,items,height,group};
+   });
+   let columns=[blocks,[]],height=Infinity;
+   function consider(first,second){
+    const sum=items=>items.reduce((total,block)=>total+block.height,0);
+    const tallest=Math.max(sum(first),sum(second));
+    if(tallest<height){columns=[first,second];height=tallest;}
+   }
+   for(let n=1;n<=blocks.length;n++)consider(blocks.slice(0,n),blocks.slice(n));
+   if(y+height+reserve>limit&&blocks.length>1){
+    const balanced=[[],[]],heights=[0,0];
+    for(const block of [...blocks].sort((a,b)=>b.height-a.height)){
+     const column=heights[0]<=heights[1]?0:1;
+     balanced[column].push(block);heights[column]+=block.height;
+    }
+    const inOrder=(a,b)=>blocks.indexOf(a)-blocks.indexOf(b);
+    const [first,second]=balanced.map(column=>column.sort(inOrder));
+    consider(first.includes(blocks[0])?first:second,first.includes(blocks[0])?second:first);
+   }
+   if(y+height+reserve>limit){
+    // Balance the columns by allowing one long category to continue at the right.
+    for(let n=0;n<blocks.length;n++){
+     const block=blocks[n];
+     style(titleSize,true);
+     const continuation=doc.splitTextToSize(block.group.title+' (continued)',columnWidth);
+     const portion=(items,title)=>({...block,title,items,height:title.length*titleLine+items.reduce((sum,lines)=>sum+lines.length*itemLine+itemGap,0)+groupGap});
+     for(let split=1;split<block.items.length;split++){
+      consider([...blocks.slice(0,n),portion(block.items.slice(0,split),block.title)],
+        [portion(block.items.slice(split),continuation),...blocks.slice(n+1)]);
+     }
+    }
+   }
+   return {blocks,columns,height,titleSize,itemSize,titleLine,itemLine,itemGap,groupGap};
+  };
+  if(!body.length)return;
+  const standard=layout(1);
+  const layouts=[standard];
+  if(y+standard.height+reserve>limit)layouts.push(layout(.94));
+  if(y+layouts.at(-1).height+reserve>limit)layouts.push(layout(.9));
+  const {blocks,columns,height,titleSize,itemSize,titleLine,itemLine,itemGap,groupGap}=layouts.at(-1);
+  if(y+height>limit){
+   for(const {group} of blocks){section(group.title);for(const item of group.items)paragraph('• '+item,{size:9,gap:.5});}
+   return;
+  }
+  for(const [column,items] of columns.entries()){
+   let row=y;const x=left+column*(columnWidth+columnGap);
+   for(const block of items){
+    style(titleSize,true);for(const line of block.title){doc.text(line,x,row);row+=titleLine;}
+    style(itemSize);for(const lines of block.items){doc.text('•',x,row);for(const line of lines){doc.text(line,x+3.5,row);row+=itemLine;}row+=itemGap;}
+    row+=groupGap;
+   }
+  }
+  y+=height;
+ }
  function finish(filename){const count=doc.getNumberOfPages();for(let page=1;page<=count;page++){doc.setPage(page);doc.setDrawColor(225,231,221);doc.line(left,height-18,right,height-18);style(8,false,muted);doc.text('MG Cleaners · '+title,left,height-12);doc.text(`${page} / ${count}`,right,height-12,{align:'right'});}return new File([doc.output('arraybuffer')],filename,{type:'application/pdf'});}
- header();return {paragraph,section,bullet,total,finish};
+ header();return {paragraph,section,bullet,total,checklist,finish};
 }
 const filename=value=>(String(value).normalize('NFKD').replace(/[^a-z0-9_-]+/gi,'_').replace(/^_+|_+$/g,'').slice(0,100)||'MG_Cleaners');
 export function checklistPdf({settings,type,title=TYPES[type]||TYPES.standard,text,bedPolicy}){
@@ -48,18 +151,23 @@ export function checklistPdf({settings,type,title=TYPES[type]||TYPES.standard,te
  return w.finish(filename(settings.businessName||'MG_Cleaners')+'_'+filename(title)+'_Checklist.pdf');
 }
 export function documentPdf(document){
- const m=customerDocumentModel(document),w=writer({businessName:m.businessName,contact:m.contact},m.title,m.number);
- w.paragraph('PREPARED FOR',{size:8,bold:true});w.paragraph(m.client,{size:13,bold:true});w.paragraph([m.address,m.phone].filter(Boolean).join('\n'),{size:10});
- w.paragraph(['Issued '+m.issued,m.serviceDate?'Cleaning '+m.serviceDate:'',m.dueDate?'Due '+m.dueDate:'',m.frequency].filter(Boolean).join(' · '),{size:9,gap:5});
+ const m=customerDocumentModel(document),compact=document.kind==='estimate',w=writer({businessName:m.businessName,contact:m.contact},m.title,m.number,compact);
+ const contact=[m.address,m.phone].filter(Boolean).join(compact?' · ':'\n');
+ w.paragraph('PREPARED FOR',{size:8,bold:true,gap:1});w.paragraph(m.client,{size:13,bold:true,gap:1});w.paragraph(contact,{size:9,gap:1.5});
+ w.paragraph(['Issued '+m.issued,m.serviceDate?'Cleaning '+m.serviceDate:'',m.dueDate?'Due '+m.dueDate:'',m.frequency].filter(Boolean).join(' · '),{size:9,gap:compact?2:5});
  w.section(m.service);w.paragraph(m.rooms.join(' · '));w.paragraph(m.floorWork);w.paragraph(m.bedPolicy);
- if(m.extras.length){w.section('Additional requested work');m.extras.forEach(w.bullet);}
+ if(m.extras.length){w.section('Additional requested work');if(compact)w.paragraph(m.extras.join(' · '));else m.extras.forEach(w.bullet);}
  if(m.breakdown.length){w.section('Price breakdown');m.breakdown.forEach(w.bullet);}
  w.total(m.totalLabel,m.total);
- if(m.optionalExtras.length){w.section('Optional extras');w.paragraph(OPTIONAL_EXTRAS_NOTE);m.optionalExtras.forEach(w.bullet);}
- if(m.scope.length){w.section(m.scopeLabel);for(const group of m.scope){if(group.title.toLowerCase()==='summary')w.paragraph(group.items.join(' '));else{w.section(group.title);group.items.forEach(w.bullet);}}}
+ if(m.scope.length){
+  w.section(m.scopeLabel);
+  if(compact)w.checklist(m.scope,m.optionalExtras.length?32:10);
+  else for(const group of m.scope){if(group.title.toLowerCase()==='summary')w.paragraph(group.items.join(' '));else{w.section(group.title);group.items.forEach(w.bullet);}}
+ }
+ if(m.optionalExtras.length){w.section('Optional extras');w.paragraph(m.optionalExtras.join(' · '));w.paragraph(OPTIONAL_EXTRAS_NOTE,{size:8.5});}
  if(m.notes){w.section('Client requests & notes');w.paragraph(m.notes);}
  if(m.payment){w.section('Payment instructions');w.paragraph(m.payment);}
- w.paragraph(m.about,{size:9});w.paragraph('Thank you for choosing '+m.businessName+'.',{size:10,gap:0});
+ w.paragraph('Thank you for choosing '+m.businessName+'.',{size:13,bold:true,serif:true,align:'right',gap:0,color:[37,76,53]});
  return w.finish(filename(m.number)+'.pdf');
 }
 function pdfLink(file,status){
@@ -73,8 +181,22 @@ export async function sharePdf(file,status){
   try{await navigator.share(data);status.textContent='PDF handed to the share menu.';}catch(error){if(error.name==='AbortError'){status.textContent='Sharing canceled.';return;}savePdf(file,status);status.prepend(document.createTextNode('Sharing is unavailable here. '));}
  }else{savePdf(file,status);status.prepend(document.createTextNode('Attach the saved PDF from Files or Downloads. '));}
 }
-export function printDocument(markup,title){
- const popup=window.open('','_blank');if(!popup)return false;
- let css='';try{css=[...document.styleSheets].flatMap(sheet=>[...sheet.cssRules].map(rule=>rule.cssText)).join('\n');}catch{}
- popup.document.open();popup.document.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title></title><style>'+css+'\nbody{background:white}.document-paper{margin:0 auto;max-width:800px} @media print{.document-paper{margin:0;padding:0}}</style></head><body><article class="document-paper">'+markup+'</article></body></html>');popup.document.title=title;popup.document.close();popup.focus();popup.setTimeout(()=>{try{popup.print();}catch{}},250);return true;
+export function printDocument(preview){
+ if(document.getElementById('printDocument'))return false;
+ const originalTitle=document.title;
+ const previewDialog=preview.closest('dialog');
+ const sheet=document.createElement('article');
+ sheet.id='printDocument';sheet.className=preview.className;sheet.append(...Array.from(preview.childNodes,node=>node.cloneNode(true)));
+ document.body.append(sheet);
+ document.body.classList.add('printing-document');
+ document.title=previewDialog?.querySelector('h2')?.textContent||originalTitle;
+ const reset=()=>{
+  sheet.remove();document.body.classList.remove('printing-document');document.title=originalTitle;
+  window.removeEventListener('afterprint',reset);
+  previewDialog?.removeEventListener('close',reset);
+ };
+ window.addEventListener('afterprint',reset,{once:true});
+ previewDialog?.addEventListener('close',reset,{once:true});
+ try{window.print();return true;}
+ catch{reset();return false;}
 }

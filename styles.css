@@ -268,6 +268,50 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 .preset-toggles .setting-check, #estimateExtrasChoices .setting-check {margin: 0;}
 #estimateExtrasChoices {gap: 4px 12px; margin: 0;}
 #estimateExtrasForm .hint {margin-top: 0;}
+#estimatePresetSettings summary span {margin-left: auto; color: var(--muted); font-weight: 400;}
+#estimatePresetList {gap: 2px 12px;}
+.editable-total {border: 0; background: transparent; color: inherit; padding: 0; text-align: left;}
+.total-edit-mark {display: inline-block; margin-left: 8px; font: 14px system-ui,sans-serif; color: #d4dec9; vertical-align: middle;}
+.mobile-total-button .editable-total {min-height: 44px;}
+.mobile-price-details {border: 0; background: transparent; padding: 8px 0 8px 4px; min-height: 44px;}
+#totalEditStatus {color: var(--green); font-size: 13px; margin-bottom: 0;}
+.document-brand {display: flex; align-items: center; gap: 6px;}
+.document-brand img {flex: none; width: 48px; height: auto;}
+.document-brand .invoice-brand {font: 600 24px Georgia,serif; letter-spacing: 1.2px; margin: 0;}
+.invoice-header > :last-child {text-align: right;}
+.document-scope-groups {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 20px;}
+.document-thanks {text-align: right; font: 600 17px Georgia,serif; margin: 20px 0 2px; color: var(--leaf);}
+#printDocument {display: none;}
+@media (max-width: 470px) {
+  .document-brand .invoice-brand {font-size: 16px; letter-spacing: .6px;}
+  .document-brand img {width: 34px;}
+  .invoice-header {gap: 9px;}
+  .document-scope-groups {grid-template-columns: 1fr;}
+}
+@media print {
+  .printing-document > :not(#printDocument) {display: none !important;}
+  .printing-document #printDocument {display: block;}
+  html,body {background: white !important;}
+  @page {size: letter; margin: 11mm 13mm;}
+  .document-paper, .printing-document #printDocument {padding: 0 !important;}
+  .document-paper .invoice-header {padding-bottom: 8px;}
+  .document-paper .invoice-meta {font-size: 8.5pt; line-height: 1.3;}
+  .document-paper .bill-to {margin: 9px 0;}
+  .document-paper .customer-service {padding-top: 6px;}
+  .document-paper .customer-service h2 {font-size: 14pt; margin-bottom: 4px;}
+  .document-paper .customer-service p,.document-paper .customer-service li {font-size: 9pt; line-height: 1.3;}
+  .document-paper .invoice-totals {margin: 6px 0 6px auto;}
+  .document-paper .invoice-totals .grand-total {padding-top: 6px;}
+  .document-paper .document-section {margin-top: 8px; padding-top: 6px; break-inside: auto;}
+  .document-paper .document-section h3 {margin-bottom: 4px; break-after: avoid;}
+  .document-paper .document-section p,.document-paper .document-scope-group li {font-size: 8.5pt; line-height: 1.27;}
+  .document-paper .document-scope-groups {display: block; columns: 2; column-gap: 15px;}
+  .document-paper .document-scope-group {break-inside: avoid;}
+  .document-paper .document-scope-group h4 {font-size: 9pt; margin: 3px 0; break-after: avoid;}
+  .document-paper .document-scope-group ul {margin: 0 0 5px;}
+  .document-paper .document-scope-group li {margin: 0;}
+  .document-paper .document-thanks {margin-top: 10px; break-inside: avoid;}
+}
 .room-counter-list {display: grid; gap: 8px;}
 .room-counter-setting {padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f6f8f3;}
 .room-counter-setting .preset-heading {margin-bottom: 2px;}

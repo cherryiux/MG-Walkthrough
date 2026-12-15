@@ -1,5 +1,5 @@
-import {PRICING_METHODS,VISIBILITY,FREQUENCIES} from './quote-rules.mjs?v=18';
-import {TYPES} from './pricing.mjs?v=18';
+import {PRICING_METHODS,VISIBILITY,FREQUENCIES} from './quote-rules.mjs?v=19';
+import {TYPES} from './pricing.mjs?v=19';
 
 export function initQuoteSettings(ctx) {
   const $ = id => document.getElementById(id);
@@ -28,7 +28,7 @@ export function initQuoteSettings(ctx) {
     <select id="docVisibility" name="docVisibility">${choices(VISIBILITY)}</select>
     <label class="setting-check"><input type="checkbox" name="includeChecklist"> Include service checklist</label>
     <label class="setting-check"><input type="checkbox" name="offerExtras"> List optional extras on estimates</label>
-    <p class="hint">Checklist and optional extras are separate choices. Customers can reply with the extras they want. Choose which presets to suggest in Organize extras or Window prices. You can also change the list for each estimate.</p>`);
+    <p class="hint">Customers can reply to request an optional extra. The estimate total covers the work already selected.</p>`);
   $('basePrice').closest('.pricing-fields').insertAdjacentHTML('beforebegin',`
     <div class="quote-method" id="quoteMethodInputs" hidden>
       <div class="fields three" id="unitQuoteFields">

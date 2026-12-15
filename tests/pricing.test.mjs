@@ -1,6 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,migrate,calculate,cents,normalizeSettings,makeDocument,normalizeRecords,extraRate} from '../pricing.mjs';
+import {fresh,migrate,calculate,cents,normalizeSettings,makeDocument,normalizeRecords,extraRate,priceFromTotal} from '../pricing.mjs';
+
+test('editing the final total backs into main cleaning and keeps the exact amount through saved records',()=>{
+  const quote={...fresh(),client:'Total test',basePrice:'260',frequency:'two',roundingMode:'nearest10',extras:[{id:'oven',name:'Inside oven',price:'30',quantity:1}]};
+  const edit=priceFromTotal(quote,25000);
+  assert.deepEqual(edit,{basePrice:'244.44',roundingMode:'nearest10'});
+  assert.equal(calculate({...quote,...edit}).total,25000);
+  const exact=priceFromTotal(quote,25137);
+  assert.equal(exact.roundingMode,'none');
+  assert.equal(calculate({...quote,...exact}).total,25137);
+  const doc=makeDocument({...quote,...exact},{},'estimate','EST-TOTAL','total');
+  assert.equal(normalizeRecords([doc])[0].calculation.total,25137);
+  assert.equal(priceFromTotal(quote,calculate(quote).total),null);
+});
+
+test('exact total edits keep full-price extras and respect the service minimum',()=>{
+  const quote={...fresh(),basePrice:'150',roundingMode:'nearest10',extras:[{id:'x',name:'Windows',price:'35',quantity:1}],quoteRules:{minimum:'125.50'}};
+  assert.throws(()=>priceFromTotal(quote,12549),/\$125\.50/);
+  assert.equal(calculate({...quote,...priceFromTotal(quote,12550)}).total,12550);
+  assert.throws(()=>priceFromTotal({...quote,extras:[{id:'x',name:'Windows',price:'',quantity:1}]},19000),/Windows/);
+  const fullDiscount={...quote,frequency:'weekly',quoteRules:{recurring:{standard:{enabled:true,discounts:{weekly:100}}}}};
+  assert.throws(()=>priceFromTotal(fullDiscount,3600),/100%/);
+});
 
 test('oven condition rates preserve the earlier average and saved line prices',()=>{
   const old=normalizeSettings({oven:'45'});

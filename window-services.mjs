@@ -1,5 +1,5 @@
-import {WINDOW_SERVICES} from './catalog.mjs?v=18';
-import {quantity} from './pricing.mjs?v=18';
+import {WINDOW_SERVICES} from './catalog.mjs?v=19';
+import {quantity} from './pricing.mjs?v=19';
 
 export function windowCountForService(draft,id){
  return quantity(draft.extras.reduce((total,item)=>total+(item.presetId===id?quantity(item.quantity):0),0));

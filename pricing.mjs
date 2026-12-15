@@ -1,8 +1,8 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName} from './catalog.mjs?v=18';
-import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=18';
-import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=18';
-import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions} from './quote-rules.mjs?v=18';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName} from './catalog.mjs?v=19';
+import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=19';
+import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=19';
+import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions} from './quote-rules.mjs?v=19';
 export {CLEANING_TYPES as TYPES,FREQUENCIES};
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 const TYPES = CLEANING_TYPES;
@@ -166,6 +166,33 @@ export function calculate(draft) {
   const total=Math.max(roundedTotal(unroundedTotal,draft.roundingMode),missing.length?0:minimum);
   const rounding=total-unroundedTotal;
   return {lines,base,extras,subtotal,discount,minimumAdjustment,unroundedTotal,rounding,total,percent,missing};
+}
+export function priceFromTotal(draft,target,{manual=false}={}) {
+  if(!Number.isSafeInteger(target)||target<0)throw new Error('Enter a valid total.');
+  if(draft.windowsOnly)throw new Error('Adjust the window or extra prices for this quote.');
+  const priceDraft={...draft,basePrice:'0',pricingMode:manual?'manual':draft.pricingMode,roundingMode:'none'};
+  const minimum=calculate(priceDraft);
+  if(minimum.missing.length)throw new Error('Complete these quote details first: '+minimum.missing.join(', ')+'.');
+  if(target<minimum.total)throw new Error(`The lowest total with the current extras and minimum is ${money(minimum.total)}.`);
+  const current=calculate(draft);
+  if(!current.missing.length&&current.total===target)return null;
+  const net=target-minimum.extras;
+  const netAt=base=>base-Math.round(base*minimum.percent/100);
+  const maximumBase=cents(1000000);
+  if(netAt(maximumBase)<net){
+    throw new Error(minimum.percent===100?'This frequency has a 100% cleaning discount. Change the frequency or discount to raise the total.':'The total would require a main cleaning price above $1,000,000.');
+  }
+  // Find the first cent that produces the requested subtotal after discount.
+  let lo=0,hi=maximumBase;
+  while(lo<hi){
+    const mid=Math.floor((lo+hi)/2);
+    if(netAt(mid)<net)lo=mid+1;
+    else hi=mid;
+  }
+  const sameBeforeRounding=!current.missing.length&&current.unroundedTotal===target;
+  const basePrice=String((sameBeforeRounding?current.base:lo)/100);
+  const rounded=calculate({...priceDraft,basePrice,roundingMode:draft.roundingMode});
+  return {basePrice,roundingMode:rounded.total===target?draft.roundingMode:'none'};
 }
 export function makeDocument(draft,settings,kind,number,id) {
   const d=migrate(draft), result=calculate(d);
