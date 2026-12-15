@@ -1,21 +1,22 @@
-import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=19';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog} from './catalog.mjs?v=19';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=19';
-import {initQuoteTools} from './quote-tools.js?v=19';
-import {normalizeOffice} from './clients.mjs?v=19';
-import {initFeatures} from './features.js?v=19';
-import {initWorkspaceUI} from './workspace-ui.js?v=19';
-import {customerDocumentMarkup,customerDocumentText,documentScope} from './customer-documents.mjs?v=19';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=19';
-import {initServiceOptions} from './service-options.js?v=19';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=19';
-import {moveBedChargeToExtras} from './legacy-beds.mjs?v=19';
-import {availableFrequencies,captureQuoteRules,discountPercent} from './quote-rules.mjs?v=19';
-import {initQuoteSettings} from './quote-settings-ui.js?v=19';
-import {initExtraSettings} from './extras-settings-ui.js?v=19';
-import {initFloorScope} from './floor-scope-ui.js?v=19';
-import {initRoomCounterSettings} from './room-counter-settings.js?v=19';
-import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=19';
+import {STORAGE_KEY,TYPES,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=20';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog} from './catalog.mjs?v=20';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=20';
+import {initQuoteTools} from './quote-tools.js?v=20';
+import {normalizeOffice} from './clients.mjs?v=20';
+import {initFeatures} from './features.js?v=20';
+import {initWorkspaceUI} from './workspace-ui.js?v=20';
+import {customerDocumentMarkup,customerDocumentText,documentScope} from './customer-documents.mjs?v=20';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=20';
+import {initServiceOptions} from './service-options.js?v=20';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=20';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=20';
+import {availableFrequencies,captureQuoteRules,discountPercent} from './quote-rules.mjs?v=20';
+import {initQuoteSettings} from './quote-settings-ui.js?v=20';
+import {initExtraSettings} from './extras-settings-ui.js?v=20';
+import {initFloorScope} from './floor-scope-ui.js?v=20';
+import {initRoomCounterSettings} from './room-counter-settings.js?v=20';
+import {updateRoomDefaultPrices} from './room-options.mjs?v=20';
+import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=20';
 let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null,roomCounterSettings=null,totalEditor=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
@@ -71,7 +72,7 @@ function freshWithSettings(){
   d.windowPrice=settings.window;
   d.paymentNotes=settings.paymentNotes;
   d.scopeText=settings.checklists[d.cleanType];
-  for(const room of settings.roomCounters)if(!room.visible&&Object.hasOwn(d.rooms,room.id))d.rooms[room.id]=0;
+  for(const key of Object.keys(d.rooms))d.rooms[key]=0;
   return d;
 }
 
@@ -98,15 +99,19 @@ function renderExtras(){
 }
 function renderSummary(){
   syncAutoPrice(draft,office.settings);
-  const r=calculate(draft),complete=r.missing.length===0;
+  const r=calculate(draft),complete=r.missing.length===0,showWarning=!complete&&hasPricingInputs(draft);
+  const totalNote=showWarning?r.missing.length+' price / selection needed':
+    r.minimumAdjustment?'Before minimum '+money(r.unroundedTotal-r.minimumAdjustment):
+    r.rounding?'Before rounding '+money(r.unroundedTotal):'';
   const frequencies=availableFrequencies(draft);
   const amount=money(r.total); $('quoteTotal').textContent=amount;$('mobileTotal').textContent=amount;
   for(const button of document.querySelectorAll('[data-action=editTotal]')){button.setAttribute('aria-label','Edit visit total, '+amount);button.disabled=draft.windowsOnly;}
+  for(const pencil of document.querySelectorAll('.total-edit-mark'))pencil.hidden=!office.settings.showPriceEditPencils;
   $('frequencyBadge').textContent=FREQUENCIES[draft.frequency].label;
   const line=(name,value,cls='')=>`<p class="quote-line ${cls}"><span>${escape(name)}</span><strong>${escape(value)}</strong></p>`;
   $('quoteLines').innerHTML=line(draft.windowsOnly?'House cleaning base':cleaningService(draft),!draft.windowsOnly&&cents(draft.basePrice)===null?'Set price':money(r.base))+line('Extras · full price',money(r.extras))+(r.percent?line(`Cleaning discount · ${r.percent}%`,'−'+money(r.discount),'savings'):'')+(r.minimumAdjustment?line('Minimum charge increase','+'+money(r.minimumAdjustment)):'')+line('Total per visit',amount,'total');
-  $('priceWarning').textContent=complete?'':`Set a price for ${r.missing.join(', ')}. Enter 0 for an included service.`;
-  $('frequencyComparison').innerHTML=frequencies.length<2?'':'<h3>COMPARE CLEANING FREQUENCIES</h3>'+frequencies.map(key=>[key,{...FREQUENCIES[key],percent:discountPercent(draft,key)}]).map(([key,f])=>`<div class="comparison-row ${key===draft.frequency?'selected':''}"><span>${f.label}${f.percent?' · −'+f.percent+'%':''}</span><strong>${(complete?'':'From ')+money(calculate({...draft,frequency:key}).total)}</strong></div>`).join('');
+  $('priceWarning').textContent=showWarning?`Set a price for ${r.missing.join(', ')}. Enter 0 for an included service.`:'';
+  $('frequencyComparison').innerHTML=frequencies.length<2?'':'<h3>COMPARE CLEANING FREQUENCIES</h3>'+frequencies.map(key=>[key,{...FREQUENCIES[key],percent:discountPercent(draft,key)}]).map(([key,f])=>`<div class="comparison-row ${key===draft.frequency?'selected':''}"><span>${f.label}${f.percent?' · −'+f.percent+'%':''}</span><strong>${(showWarning?'From ':'')+money(calculate({...draft,frequency:key}).total)}</strong></div>`).join('');
   if(r.rounding){const row=document.createElement('p');row.className='rounding-line';row.innerHTML='<span>Rounding adjustment</span><strong>'+(r.rounding>0?'+':'−')+money(Math.abs(r.rounding))+'</strong>';$('quoteLines').insertBefore(row,$('quoteLines').lastElementChild);}
   $('mobileBreakdown').innerHTML=$('quoteLines').innerHTML;
   $('mobilePriceWarning').textContent=$('priceWarning').textContent;
@@ -115,8 +120,9 @@ function renderSummary(){
   $('frequencies').innerHTML=[...new Set([...frequencies,draft.frequency])].map(key=>[key,{...FREQUENCIES[key],percent:discountPercent(draft,key)}]).map(([key,f])=>`<button type="button" class="frequency" data-action="frequency" data-value="${key}" aria-label="${f.label}${f.percent?', '+f.percent+'% off cleaning':''}" aria-pressed="${key===draft.frequency}">${shortFrequency[key]}<strong>${f.percent?'−'+f.percent+'%':'No discount'}</strong></button>`).join('');
   $('notesBadge').textContent=draft.notes||draft.privateNotes?'Notes saved':'Optional';
   $('undo').disabled=history.length===0;$('recordCount').textContent=office.records.length+office.estimateDrafts.length;featureUI?.renderSummary();quoteUI?.renderSummary();workspaceUI?.renderSummary();quoteSettingsUI?.render(draft,office.settings);
-  if($('mobilePriceNote')){$('mobilePriceNote').textContent=complete?'':r.missing.length+' price / selection needed';$('mobilePriceNote').hidden=complete;}
-  document.querySelector('.quote-caption').textContent=complete?'per cleaning visit':'Current subtotal · some prices or selections still needed';
+  $('mobilePriceNote').textContent=totalNote;
+  $('mobilePriceNote').hidden=!totalNote;
+  document.querySelector('.quote-caption').textContent=showWarning?'Current subtotal · some prices or selections still needed':totalNote||'per cleaning visit';
 }
 function render(){
   for(const el of document.querySelectorAll('[data-field]'))el.value=draft[el.dataset.field]??'';
@@ -128,7 +134,7 @@ function render(){
 function showSettings(section){
   const s=office.settings, form=$('settingsForm');form.elements.businessName.value=s.businessName;form.elements.contact.value=s.contact;form.elements.paymentNotes.value=s.paymentNotes;form.elements.window.value=s.window;
   $('baseSettings').innerHTML=Object.entries(TYPES).map(([k,v])=>`<div><label for="default-${k}">${v}</label>${priceInput(`id="default-${k}" name="base-${k}"`,s.basePrices[k],'Quote per job')}</div>`).join('');
-  quoteUI.settingsOpened();serviceUI.settingsOpened();quoteSettingsUI.settingsOpened(s);extraSettingsUI.settingsOpened(s);roomCounterSettings.settingsOpened(s.roomCounters);workspaceUI.openSettings(section);
+  quoteUI.settingsOpened();serviceUI.settingsOpened();quoteSettingsUI.settingsOpened(s);extraSettingsUI.settingsOpened(s);roomCounterSettings.settingsOpened(s);workspaceUI.openSettings(section);
 }
 $('settingsForm').addEventListener('submit',event=>{
   event.preventDefault();
@@ -143,11 +149,18 @@ $('settingsForm').addEventListener('submit',event=>{
   for(const k of Object.keys(TYPES))s.basePrices[k]=String(fd.get('base-'+k)||'');
   s.roomPricing=quoteUI.settingsValues(fd);s.roundingMode=String(fd.get('roundingMode')||'nearest10');Object.assign(s,serviceUI.settingsValues());
   s.roomCounters=roomCounterSettings.settingsValues();
+  s.showPriceEditPencils=fd.has('showPriceEditPencils');
   const next={...office,settings:normalizeSettings(s)};
   if(!write(DATA_KEY,next)){alert('Settings could not be saved. Export a backup before closing.');return;}
+  const previousRooms=office.settings.roomCounters;
   office=next;
+  // Saved quotes and agreements retain the rates captured for that visit.
+  const rooms=draft.pricingMode==='auto'&&!draft.estimateDraftId&&!draft.clientId&&!draft.documentId
+    ?updateRoomDefaultPrices(draft.customRooms,previousRooms,next.settings.roomCounters)
+    :draft.customRooms;
   if(fd.has('applyPricingMethod')){
     commitMutation(()=>{
+      draft.customRooms=rooms;
       const rules=captureQuoteRules(office.settings);
       draft.pricingMethod=rules.method;
       draft.pricingMode='auto';
@@ -156,6 +169,8 @@ $('settingsForm').addEventListener('submit',event=>{
       draft.quoteRules={...draft.quoteRules,method:rules.method,roomPricing:rules.roomPricing,floorRoomRate:rules.floorRoomRate,
         basePrices:rules.basePrices,hourlyRates:rules.hourlyRates,areaRates:rules.areaRates};
     });
+  }else if(rooms!==draft.customRooms){
+    commitMutation(()=>draft.customRooms=rooms);
   }else{persist();render();}
   workspaceUI.settingsSaved();
   message('Settings saved.');
@@ -217,7 +232,7 @@ document.addEventListener('click',async event=>{
   const btn=event.target.closest('[data-action]');if(!btn)return;
   const {action,id,value}=btn.dataset;
   if(action==='settings')workspaceUI.open();
-  else if(action==='resetDraft'){commitMutation(()=>{draft=freshWithSettings();for(const k of Object.keys(ROOMS))draft.rooms[k]=0;draft.basePrice='0';});message('Walkthrough reset to zero. Undo restores the previous draft.');}
+  else if(action==='resetDraft'){commitMutation(()=>draft=freshWithSettings());message('Walkthrough reset to zero. Undo restores the previous draft.');}
   else if(action==='clientDetails')$('clientDialog').showModal();
   else if(action==='editTotal')totalEditor.open();
   else if(action==='priceDetails')$('priceDetailsDialog').showModal();

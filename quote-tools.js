@@ -1,7 +1,7 @@
-import {WINDOW_SERVICES,isWindowExtra} from './catalog.mjs?v=19';
-import {setWindowCounts,suggestedWindowCount,validateWindowCountTargets,windowCountForService} from './window-services.mjs?v=19';
-import {automaticBase,DEFAULT_ROOMS,normalizeRoomPricing} from './estimator.mjs?v=19';
-import {ROOMS,money,cents,quantity,roomDescriptions} from './pricing.mjs?v=19';
+import {WINDOW_SERVICES,isWindowExtra} from './catalog.mjs?v=20';
+import {setWindowCounts,suggestedWindowCount,validateWindowCountTargets,windowCountForService} from './window-services.mjs?v=20';
+import {automaticBase,DEFAULT_ROOMS,normalizeRoomPricing} from './estimator.mjs?v=20';
+import {ROOMS,money,cents,quantity,roomDescriptions} from './pricing.mjs?v=20';
 
 export function initQuoteTools(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
@@ -32,7 +32,7 @@ export function initQuoteTools(ctx){
   </details>`);
  $('tallyDetails').querySelector('summary').innerHTML='Other counted items <span id="tallyCount"></span>';
  $('standard').hidden=true;
- $('mobileTotal').insertAdjacentHTML('afterend','<span id="mobilePriceNote" class="mobile-price-note"></span>');
+ $('mobileTotal').closest('strong').insertAdjacentHTML('afterend','<span id="mobilePriceNote" class="mobile-price-note" hidden></span>');
  const settingsHeading=$('baseSettings').previousElementSibling.previousElementSibling;settingsHeading.textContent='Reference home prices · optional';$('baseSettings').previousElementSibling.textContent='Optional prices for 3 bedrooms, 2 bathrooms, 1 kitchen, and 1 living/dining area. Other room selections scale from these. Blank fields use the starter model below.';
  $('baseSettings').insertAdjacentHTML('afterend','<details class="scope" id="roomPricingSettings"><summary>Room-pricing formula & condition adjustments</summary><p class="hint">Editable starting weights, calibrated to the saved 93612 provider examples. Standard starts around $260 for the reference home. These weights are model assumptions; review them for your business.</p><div id="roomRateFields" class="fields two"></div><h3>Service multipliers</h3><div id="serviceFactorFields" class="fields two"></div><h3>Condition multipliers</h3><div id="conditionFactorFields" class="fields three"></div><label for="room-round">Round the calculated base to</label><select id="room-round" name="room-round"><option value="1">Nearest $1</option><option value="5">Nearest $5</option><option value="10">Nearest $10</option></select><p class="hint">Setup and room weights are scaled by the reference price, cleaning type, and condition. Setup applies once when any house rooms are selected. Excluded rooms cost $0. Your frequency discount applies afterward to house cleaning only.</p></details>');
  $('roomRateFields').insertAdjacentHTML('afterend',`<div id="floorRateSettings"><label for="defaultFloorRoomRate">Floors-only price per room</label>${ctx.priceInput('id="defaultFloorRoomRate" name="floorRoomRate"','','Set rate')}<p class="hint">Used for new room-priced quotes. Floors-only rooms use this flat rate before the visit discount and final rounding. The base charge applies once.</p></div>`);
@@ -146,7 +146,7 @@ export function initQuoteTools(ctx){
  return {
   render(){renderWindows();renderSummary();},renderSummary,
   settingsOpened(){const m=ctx.office().settings.roomPricing;
-   $('roomRateFields').innerHTML=Object.entries({setup:'Base charge per visit',...ROOMS}).map(([key,label])=>`<div><label for="room-${key}">${label}</label>${ctx.priceInput(`id="room-${key}" name="room-${key}"${key==='setup'?' aria-describedby="setupExplanation"':''}`,m[key])}${key==='setup'?'<p class="hint" id="setupExplanation">The room estimate starts with this amount once per visit, then adds the selected room prices. For example, $50 base + one $25 bedroom gives $75 before any multipliers, discounts, or minimums. Set it to 0 to skip the base charge.</p>':''}</div>`).join('');
+   $('roomRateFields').innerHTML=`<div class="full"><label for="room-setup">Base charge per visit</label>${ctx.priceInput('id="room-setup" name="room-setup" aria-describedby="setupExplanation"',m.setup)}<p class="hint" id="setupExplanation">The room estimate starts with this amount once per visit, then adds the selected room prices. For example, $50 base + one $25 bedroom gives $75 before any multipliers, discounts, or minimums. Set it to 0 to skip the base charge.</p></div>`;
    $('serviceFactorFields').innerHTML=Object.entries({standard:'Standard',deep:'Deep',move:'Move in/out',construction:'Post-build'}).map(([key,label])=>`<div><label for="factor-${key}">${label}</label><input id="factor-${key}" name="factor-${key}" type="number" min="0.1" max="10" step="0.01" value="${e(m.multipliers[key])}" placeholder="Set multiplier"></div>`).join('');
    $('conditionFactorFields').innerHTML=Object.entries({light:'Light',average:'Average',heavy:'Heavy'}).map(([key,label])=>`<div><label for="condition-factor-${key}">${label}</label><input id="condition-factor-${key}" name="condition-factor-${key}" type="number" min="0.1" max="10" step="0.01" value="${e(m.condition[key])}"></div>`).join('');$('room-round').value=m.roundTo;
    $('windowDefault').closest('.fields').hidden=!quantity(ctx.draft().counts.windows);

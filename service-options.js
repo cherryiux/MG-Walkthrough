@@ -1,15 +1,14 @@
-import {ROOMS,quantity,money,cents} from './pricing.mjs?v=19';
-import {normalizeRoomShortcuts,normalizeRoomPriceChoices,roomChoicePrice,roomNameKey,walkthroughRoomCounters} from './room-options.mjs?v=19';
+import {ROOMS,quantity,money,cents} from './pricing.mjs?v=20';
+import {normalizeRoomShortcuts,normalizeRoomPriceChoices,roomChoicePrice,roomNameKey,walkthroughRoomCounters} from './room-options.mjs?v=20';
 
 export function initServiceOptions(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
  document.querySelector('.rooms-heading button').insertAdjacentHTML('beforebegin','<button type="button" class="text-button" data-action="addRoom">+ Add room</button>');
  $('dialogs').insertAdjacentHTML('beforeend',`<dialog id="roomEditorDialog" class="wide-dialog"><div class="dialog-heading"><h2 id="roomEditorTitle">Add a room</h2><button type="button" class="close" data-close aria-label="Close room editor">×</button></div><form id="roomEditorForm"><div class="dialog-body"><label for="roomPreset">Room</label><select id="roomPreset"></select><div id="customRoomNameField" hidden><label for="roomName">Custom room name</label><input id="roomName" maxlength="100" required placeholder="e.g. Playroom"></div><label for="roomPriceChoice">Standard room price</label><select id="roomPriceChoice"></select><div id="customRoomPriceField" hidden><label for="customRoomPrice">Custom amount</label>${ctx.priceInput('id="customRoomPrice"','','Set price')}</div><p class="hint">Cleaning type and condition multipliers apply to this room. Fixed quotes keep their agreed amount. Manage room shortcuts and price choices in Settings → House cleaning prices.</p><p id="roomEditorError" class="hint" role="status"></p></div><div class="dialog-footer"><button type="button" class="btn outline" id="removeCustomRoom">Remove room</button><button type="submit" class="btn">Save room</button></div></form></dialog>`);
  document.querySelector('[data-settings-section="house"]').insertAdjacentHTML('beforeend',`<details class="scope" id="roomShortcutSettings"><summary>Room shortcuts & price choices</summary><h3>Room shortcuts</h3><div id="roomShortcutChips" class="setting-chips"></div><div class="add-row"><input id="newRoomShortcut" maxlength="100" placeholder="e.g. Playroom" aria-label="New room shortcut"><button type="button" class="btn secondary" data-room-setting="addName">Add room</button></div><h3>Room price choices</h3><p class="hint">New rooms start with the first saved price. Removing a choice keeps rates already used in walkthroughs and agreements. A custom amount is always available.</p><div id="roomPriceChips" class="setting-chips"></div><div class="add-row">${ctx.priceInput('id="newRoomPriceChoice" aria-label="New room price choice"','','e.g. 40')}<button type="button" class="btn secondary" data-room-setting="addPrice">Add price</button></div><p id="roomShortcutStatus" class="hint" role="status"></p></details>`);
- $('roomShortcutSettings').parentElement.querySelector('h3').insertAdjacentElement('afterend',$('roomShortcutSettings'));
  let editingId=null,shortcutDraft=[],priceDraft=[];
  const settings=()=>ctx.office().settings;
- const shortcuts=()=>normalizeRoomShortcuts([...settings().roomShortcuts,...settings().roomCounters.filter(room=>room.visible&&room.name).map(room=>room.name)]);
+ const shortcuts=()=>normalizeRoomShortcuts([...settings().roomShortcuts,...settings().roomCounters.filter(room=>room.name).map(room=>room.name)]);
  const prices=()=>settings().roomPriceChoices;
  const roomByName=name=>ctx.draft().customRooms.find(room=>roomNameKey(room.name)===roomNameKey(name));
  const presetByName=name=>settings().roomCounters.find(room=>room.name&&roomNameKey(room.name)===roomNameKey(name));
@@ -47,9 +46,13 @@ export function initServiceOptions(ctx){
   if(editingId&&targetPreset&&targetPreset.id!==editingId&&(!edited||roomNameKey(edited.name)!==roomNameKey(name))){$('roomEditorError').textContent='That room already has a counter. Edit that counter to change its rate.';return;}
   if(existing&&existing!==edited&&(editingId||(existing.count||d.floorRooms[existing.id])&&cents(existing.price)!==cents(price))){$('roomEditorError').textContent='That room already has a counter. Edit its room card to change the rate, or use a different name.';return;}
   ctx.mutate(()=>{
-   if(edited){edited.name=name;edited.price=price;}
-   else if(existing){existing.price=price;existing.count=quantity(existing.count+1);}
-   else d.customRooms.push({id:editingId||presetByName(name)?.id||'room-'+ctx.uid(),name,price,count:editingId?0:1});
+   if(edited){edited.name=name;edited.price=price;edited.usesDefault=false;}
+   else if(existing){
+    if(cents(existing.price)!==cents(price))existing.usesDefault=false;
+    existing.price=price;
+    existing.count=quantity(existing.count+1);
+   }
+   else d.customRooms.push({id:editingId||targetPreset?.id||'room-'+ctx.uid(),name,price,count:editingId?0:1,usesDefault:false});
   });
   $('roomEditorDialog').close();
  });
@@ -71,13 +74,13 @@ export function initServiceOptions(ctx){
   const {action,id}=b.dataset;
   if(action==='addRoom')editRoom();
   else if(action==='editRoom')editRoom(id);
-  else if(action==='organizeRooms')ctx.showSettings('roomCounters');
+  else if(action==='organizeRooms')ctx.showSettings('house');
   else if(action==='customRoomCount')ctx.mutate(()=>{
    const d=ctx.draft(),room=d.customRooms.find(room=>room.id===id);
    if(room)room.count=quantity(room.count+Number(b.dataset.delta));
    else if(Number(b.dataset.delta)>0){
     const preset=settings().roomCounters.find(room=>room.id===id);
-    if(preset)d.customRooms.push({id,name:preset.name,price:preset.price,count:1});
+    if(preset)d.customRooms.push({id,name:preset.name,price:preset.price,count:1,usesDefault:true});
    }
   });
  });
@@ -87,7 +90,7 @@ export function initServiceOptions(ctx){
     const {id,name,count}=room;
     if(Object.hasOwn(ROOMS,id))return `<div class="room"><span class="room-name">${e(name)}</span>${ctx.counterControls(id,name,count,true)}</div>`;
     const controls=ctx.counterControls(id,name,count,true,'customRoomCount');
-    return `<div class="room custom-room"><button type="button" class="room-name room-edit-name" data-action="editRoom" data-id="${e(id)}" title="${e(name)}">${e(name)} <span aria-hidden="true">✎</span></button>${controls}</div>`;
+    return `<div class="room custom-room"><button type="button" class="room-name room-edit-name" data-action="editRoom" data-id="${e(id)}" aria-label="Edit ${e(name)} price" aria-haspopup="dialog">${e(name)}${settings().showPriceEditPencils?' <span aria-hidden="true">✎</span>':''}</button>${controls}</div>`;
    }).join('')||'<p class="hint">No room counters are displayed. <button type="button" class="text-button" data-action="organizeRooms">Organize rooms</button></p>';
   },
   settingsOpened(){shortcutDraft=[...settings().roomShortcuts];priceDraft=[...prices()];$('roomShortcutStatus').textContent='';drawSettings();},

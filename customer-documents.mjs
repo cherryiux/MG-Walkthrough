@@ -1,7 +1,7 @@
-import {FREQUENCIES,CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService} from './pricing.mjs?v=19';
-import {parseChecklist,SERVICE_CHECKLISTS} from './catalog.mjs?v=19';
-import {documentOptions} from './quote-rules.mjs?v=19';
-import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=19';
+import {FREQUENCIES,CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService} from './pricing.mjs?v=20';
+import {parseChecklist,SERVICE_CHECKLISTS} from './catalog.mjs?v=20';
+import {documentOptions} from './quote-rules.mjs?v=20';
+import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=20';
 
 const factoryOptional=SERVICE_CHECKLISTS.standard.groups.find(g=>g.title.startsWith('NOT INCLUDED'));
 const agreedScope=text=>parseChecklist(text).filter(g=>g.title!==factoryOptional.title||g.items.join('\n')!==factoryOptional.items.join('\n'));

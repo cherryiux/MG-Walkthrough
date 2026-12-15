@@ -1,8 +1,8 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName} from './catalog.mjs?v=19';
-import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=19';
-import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=19';
-import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions} from './quote-rules.mjs?v=19';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName} from './catalog.mjs?v=20';
+import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=20';
+import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=20';
+import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions} from './quote-rules.mjs?v=20';
 export {CLEANING_TYPES as TYPES,FREQUENCIES};
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 const TYPES = CLEANING_TYPES;
@@ -109,6 +109,7 @@ export function normalizeSettings(raw) {
   defaults.roomShortcuts=normalizeRoomShortcuts(s.roomShortcuts);
   defaults.roomPriceChoices=normalizeRoomPriceChoices(s.roomPriceChoices);
   defaults.roomCounters=normalizeRoomCounters(s.roomCounters);
+  defaults.showPriceEditPencils=s.showPriceEditPencils!==false;
   defaults.quoteDefaults=normalizeQuoteRules(s.quoteDefaults);
   defaults.professionalMode=s.professionalMode===true;
   defaults.documentOptions=documentOptions(s.documentOptions);
@@ -131,6 +132,14 @@ export function normalizeSettings(raw) {
   defaults.roomPricing=normalizeRoomPricing(s.roomPricing);
   if(!s.roomPricing)for(const [key,value] of Object.entries({interiorWindows:'7',exteriorWindows:'7',windowSills:'3'}))if(cents(defaults.extraPrices[key])===null)defaults.extraPrices[key]=value;
   return defaults;
+}
+export function hasPricingInputs(draft) {
+  if(draft.extras?.length||Object.values(draft.counts||{}).some(count=>count>0)||draft.beds>0)return true;
+  if(draft.windowsOnly)return false;
+  if(draft.pricingMode==='manual'||draft.adjustmentCents||hasFullRooms(draft)||floorRoomCount(draft))return true;
+  if(draft.pricingMethod==='hourly')return Number(draft.hours)>0;
+  if(draft.pricingMethod==='area')return Number(draft.squareFeet)>0;
+  return false;
 }
 export function calculate(draft) {
   const lines=[], missing=[];

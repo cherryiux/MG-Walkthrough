@@ -1,4 +1,4 @@
-import {normalizeRoomPricing} from './estimator.mjs?v=19';
+import {normalizeRoomPricing} from './estimator.mjs?v=20';
 
 export const PRICING_METHODS = {room:'By room', hourly:'Hourly', area:'By square foot'};
 export const CLEANING_TYPES = {standard:'Standard cleaning',deep:'Deep cleaning',move:'Move-in / move-out',construction:'Post-construction'};

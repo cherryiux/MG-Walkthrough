@@ -12,7 +12,9 @@ export function normalizeCustomRooms(raw){
  for(const room of Array.isArray(raw)?raw:[]){
   if(!room||typeof room.id!=='string'||!room.id||ids.has(room.id)||['__proto__','constructor','prototype',...Object.keys(DEFAULT_ROOMS)].includes(room.id)||typeof room.name!=='string'||!room.name.trim())continue;
   ids.add(room.id);const value=room.price,valid=value!==''&&value!==null&&value!==undefined&&String(value).trim()&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=1000000;
-  out.push({id:room.id,name:room.name.trim().slice(0,100),count:Number.isFinite(Number(room.count))?Math.min(10000,Math.max(0,Math.floor(Number(room.count)))):0,price:valid?String(value):''});
+  const normalized={id:room.id,name:room.name.trim().slice(0,100),count:Number.isFinite(Number(room.count))?Math.min(10000,Math.max(0,Math.floor(Number(room.count)))):0,price:valid?String(value):''};
+  if(typeof room.usesDefault==='boolean')normalized.usesDefault=room.usesDefault;
+  out.push(normalized);
  }
  return out;
 }

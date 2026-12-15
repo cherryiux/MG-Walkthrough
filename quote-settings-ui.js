@@ -1,5 +1,5 @@
-import {PRICING_METHODS,VISIBILITY,FREQUENCIES} from './quote-rules.mjs?v=19';
-import {TYPES} from './pricing.mjs?v=19';
+import {PRICING_METHODS,VISIBILITY,FREQUENCIES} from './quote-rules.mjs?v=20';
+import {TYPES} from './pricing.mjs?v=20';
 
 export function initQuoteSettings(ctx) {
   const $ = id => document.getElementById(id);

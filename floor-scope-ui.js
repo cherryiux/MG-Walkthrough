@@ -1,6 +1,6 @@
-import {FLOOR_TASKS,floorRoomCount} from './estimator.mjs?v=19';
-import {ROOMS,floorDescription,quantity} from './pricing.mjs?v=19';
-import {walkthroughRoomCounters} from './room-options.mjs?v=19';
+import {FLOOR_TASKS,floorRoomCount} from './estimator.mjs?v=20';
+import {ROOMS,floorDescription,quantity} from './pricing.mjs?v=20';
+import {walkthroughRoomCounters} from './room-options.mjs?v=20';
 
 export function initFloorScope({draft,settings,mutate,escape,priceInput}){
   const $=id=>document.getElementById(id);
@@ -95,12 +95,12 @@ export function initFloorScope({draft,settings,mutate,escape,priceInput}){
     if(Object.keys(floors).length&&!tasks.length){$('floorScopeError').textContent='Select at least one floor task.';return;}
     mutate(()=>{
       for(const {room,full,floor} of entries){
-        const {id,name,price}=room;
+        const {id}=room;
         if(Object.hasOwn(ROOMS,id))d.rooms[id]=full;
         else{
           const saved=d.customRooms.find(room=>room.id===id);
           if(saved)saved.count=full;
-          else if(full||floor)d.customRooms.push({id,name,price,count:full});
+          else if(full||floor)d.customRooms.push({...room,count:full});
         }
       }
       if(d.rooms.dining||floors.dining)d.combinedLiving=false;

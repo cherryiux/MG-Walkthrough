@@ -43,6 +43,26 @@ export function normalizeRoomCounters(raw){
  return counters;
 }
 
+// Update rooms still using an old default in the active walkthrough.
+export function updateRoomDefaultPrices(rooms,previous,next){
+ const previousPrices=new Map(previous.filter(preset=>preset.name).map(preset=>[preset.id,preset.price]));
+ const changes=new Map();
+ for(const preset of next){
+  if(previousPrices.has(preset.id)&&previousPrices.get(preset.id)!==preset.price){
+   changes.set(preset.id,preset.price);
+  }
+ }
+ if(!changes.size)return rooms;
+ let changed=false;
+ const updated=rooms.map(room=>{
+  if(room.usesDefault===false||!changes.has(room.id))return room;
+  if(roomChoicePrice(room.price)!==roomChoicePrice(previousPrices.get(room.id)))return room;
+  changed=true;
+  return {...room,price:changes.get(room.id)};
+ });
+ return changed?updated:rooms;
+}
+
 // Use the existing room and rate when a walkthrough already contains a matching room.
 export function walkthroughRoomCounters(draft,counters){
  const custom=draft.customRooms||[],matched=new Set(),result=[];
@@ -56,7 +76,7 @@ export function walkthroughRoomCounters(draft,counters){
    const saved=custom.find(room=>room.id===id)||custom.find(room=>!savedPresetIds.has(room.id)&&!matched.has(room.id)&&roomNameKey(room.name)===roomNameKey(preset.name));
    if(saved&&matched.has(saved.id))continue;
    if(saved)matched.add(saved.id);
-   const room=saved||{id,name:preset.name,price:preset.price,count:0};
+   const room=saved||{id,name:preset.name,price:preset.price,count:0,usesDefault:true};
    if(preset.visible||room.count||draft.floorRooms?.[room.id])result.push(room);
   }
  }
