@@ -1,13 +1,28 @@
-import {FREQUENCIES,CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService} from './pricing.mjs?v=20';
-import {parseChecklist,SERVICE_CHECKLISTS} from './catalog.mjs?v=20';
-import {documentOptions} from './quote-rules.mjs?v=20';
-import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=20';
+import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService} from './pricing.mjs?v=21';
+import {parseChecklist,SERVICE_CHECKLISTS} from './catalog.mjs?v=21';
+import {documentOptions,frequencyLabel} from './quote-rules.mjs?v=21';
+import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=21';
+import {BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=21';
 
 const factoryOptional=SERVICE_CHECKLISTS.standard.groups.find(g=>g.title.startsWith('NOT INCLUDED'));
 const agreedScope=text=>parseChecklist(text).filter(g=>g.title!==factoryOptional.title||g.items.join('\n')!==factoryOptional.items.join('\n'));
 
 export function documentScope(draft){
  const groups=agreedScope(draft.scopeText);
+ if(!isResidential(draft.cleanType)){
+  const full=hasFullRooms(draft);
+  if(floorRoomCount(draft)&&!full)return [];
+  const selected=new Set(draft.customRooms.filter(room=>room.count>0).map(room=>room.name.toLowerCase()));
+  if(draft.rooms.bedrooms)selected.add('bedrooms');
+  if(draft.rooms.bathrooms||draft.rooms.halfBaths)selected.add('bathrooms');
+  if(draft.rooms.kitchens)selected.add('kitchens');
+  if(draft.rooms.living||draft.rooms.dining)selected.add('living / dining');
+  const areas=new Set(BUSINESS_CHECKLISTS[draft.cleanType].groups.slice(1).map(group=>group.title.toLowerCase()));
+  return groups.filter(group=>{
+   const title=group.title.toLowerCase();
+   return !areas.has(title)||selected.has(title);
+  });
+ }
  if(!floorRoomCount(draft))return groups;
  if(!hasFullRooms(draft))return [];
  const fullCustomRooms=draft.customRooms.filter(room=>room.count>0).map(room=>room.name.toLowerCase());
@@ -47,7 +62,9 @@ export function customerDocumentModel(doc){
  if(fullScope&&rooms.length)rooms[0]='Full clean · '+rooms[0];
  const scope=d.windowsOnly||!options.includeChecklist?[]:documentScope(d);
  if(!showDetails&&options.includeChecklist&&floorWork)scope.unshift({title:'Agreed floor work',items:[floorWork]});
- return {title:isInvoice?'Invoice':'Estimate',number:doc.number,businessName:b.businessName||'MG Cleaners',contact:b.contact||'',client:d.client,address:d.address,phone:d.phone,issued:formatDocumentDate(d.visitDate),serviceDate:d.serviceDate?formatDocumentDate(d.serviceDate):'',dueDate:isInvoice&&d.dueDate?formatDocumentDate(d.dueDate):'',frequency:FREQUENCIES[d.frequency].label,service:cleaningService(d),rooms,floorWork:showDetails?floorWork:'',scopeLabel:fullScope?'Checklist for full-clean rooms':'Included cleaning services',extras:showDetails?extras:[],bedPolicy:showDetails&&!d.windowsOnly&&(!floors||fullScope)&&(['standard','deep'].includes(d.cleanType)||d.beds)?bedPolicyText(d.bedPolicy):'',scope,breakdown,optionalExtras:isInvoice||!options.offerExtras?[]:doc.optionalExtras||[],notes:d.notes||'',payment:isInvoice?(d.paymentNotes||b.paymentNotes||''):'',total:doc.calculation.total,totalLabel:isInvoice?'Total due':'Estimated total'};
+ const serviceTerms=d.cleanType==='turnover'&&!d.windowsOnly&&(!floors||fullScope)?RENTAL_LINEN_POLICY:
+  showDetails&&!d.windowsOnly&&(!floors||fullScope)&&(['standard','deep'].includes(d.cleanType)||d.beds)?bedPolicyText(d.bedPolicy):'';
+ return {title:isInvoice?'Invoice':'Estimate',number:doc.number,businessName:b.businessName||'MG Cleaners',contact:b.contact||'',client:d.client,address:d.address,phone:d.phone,issued:formatDocumentDate(d.visitDate),serviceDate:d.serviceDate?formatDocumentDate(d.serviceDate):'',dueDate:isInvoice&&d.dueDate?formatDocumentDate(d.dueDate):'',frequency:frequencyLabel(d),service:cleaningService(d),rooms,floorWork:showDetails?floorWork:'',scopeLabel:fullScope?'Checklist for full-clean rooms':'Included cleaning services',extras:showDetails?extras:[],bedPolicy:serviceTerms,scope,breakdown,optionalExtras:isInvoice||!options.offerExtras?[]:doc.optionalExtras||[],notes:d.notes||'',payment:isInvoice?(d.paymentNotes||b.paymentNotes||''):'',total:doc.calculation.total,totalLabel:isInvoice?'Total due':'Estimated total'};
 }
 function itemizedPrices(calculation) {
  const {lines,discount,minimumAdjustment,rounding}=calculation;

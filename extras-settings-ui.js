@@ -1,5 +1,6 @@
-import {CONDITIONS,extraRate,hasConditionRates} from './pricing.mjs?v=20';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,isDishesName} from './catalog.mjs?v=20';
+import {CONDITIONS,extraRate,hasConditionRates} from './pricing.mjs?v=21';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,isDishesName} from './catalog.mjs?v=21';
+import {SERVICE_CATEGORIES} from './service-categories.mjs?v=21';
 
 export function initExtraSettings({escape,priceInput,uid}) {
   const $=id=>document.getElementById(id);
@@ -34,7 +35,8 @@ export function initExtraSettings({escape,priceInput,uid}) {
     const rates=hasConditionRates(id)?`<div class="fields three">${Object.entries(CONDITIONS).map(([condition,label])=>price(id+'-'+condition,label,extraRate(settings,id,condition))).join('')}</div>`:price('preset-'+id,'Price '+preset.unit,extraRate(settings,id));
     return `<section class="extra-setting" data-preset-row="${id}" data-preset-name="${escape(preset.name)}"><div class="preset-heading">${heading}
       <div class="reorder-controls"><button type="button" data-move="up" aria-label="Move ${escape(preset.name)} up">↑</button><button type="button" data-move="down" aria-label="Move ${escape(preset.name)} down">↓</button></div></div>
-      ${rates}${toggles(preset,settings)}${custom?'<button type="button" class="text-button" data-remove-preset>Remove preset</button>':''}</section>`;
+      ${rates}${toggles(preset,settings)}
+      ${custom?`<fieldset><legend>Show for services</legend>${Object.entries(SERVICE_CATEGORIES).map(([key,{label}])=>`<label class="setting-check"><input type="checkbox" name="service-${id}" value="${key}" ${preset.categories?.includes(key)?'checked':''}> ${label}</label>`).join('')}</fieldset><button type="button" class="text-button" data-remove-preset>Remove preset</button>`:''}</section>`;
   }
   function updateArrows(){
     for(const item of order.children){
@@ -68,7 +70,7 @@ export function initExtraSettings({escape,priceInput,uid}) {
       input.reportValidity();
       return;
     }
-    const preset={id:'extra-'+uid(),name,unit:'per item'};
+    const preset={id:'extra-'+uid(),name,unit:'per item',categories:['residential']};
     order.insertAdjacentHTML('afterbegin',row(preset,{extraPrices:{},hiddenExtras:[]}));
     input.value='';
     updateArrows();
@@ -102,7 +104,7 @@ export function initExtraSettings({escape,priceInput,uid}) {
     },
     settingsValues(form){
       const extraOrder=Array.from(order.children,item=>item.dataset.presetRow);
-      const customExtras=extraOrder.filter(id=>id.startsWith('extra-')).map(id=>({id,name:String(form.get('name-'+id)).trim()}));
+      const customExtras=extraOrder.filter(id=>id.startsWith('extra-')).map(id=>({id,name:String(form.get('name-'+id)).trim(),categories:form.getAll('service-'+id)}));
       if(customExtras.some(preset=>!preset.name))throw new Error('Give each custom extra a name or remove its preset.');
       if(customExtras.some(preset=>isDishesName(preset.name)))throw new Error('Dishes already has its own preset. Choose a different name for the custom extra.');
       const allIds=[...extraOrder,...windowPresets.map(preset=>preset.id)];

@@ -1,7 +1,8 @@
-import {normalizeRoomPricing} from './estimator.mjs?v=20';
+import {normalizeRoomPricing} from './estimator.mjs?v=21';
+import {BUSINESS_PRICING,CLEANING_TYPES,isResidential} from './service-categories.mjs?v=21';
+export {CLEANING_TYPES};
 
 export const PRICING_METHODS = {room:'By room', hourly:'Hourly', area:'By square foot'};
-export const CLEANING_TYPES = {standard:'Standard cleaning',deep:'Deep cleaning',move:'Move-in / move-out',construction:'Post-construction'};
 export const FREQUENCIES = {once:{label:'One time',percent:0},four:{label:'Every 4 weeks',percent:5},two:{label:'Every 2 weeks',percent:10},weekly:{label:'Every week',percent:15}};
 export const VISIBILITY = {scope:'Services and total',total:'Total only',itemized:'Itemized prices'};
 
@@ -27,11 +28,21 @@ export function normalizeQuoteRules(raw) {
       const rule = raw?.recurring?.[type];
       const discounts = Object.fromEntries(Object.entries(FREQUENCIES).slice(1).map(([key,frequency]) => {
         const value = numericField(rule?.discounts?.[key],100);
-        return [key,value === '' ? frequency.percent : Number(value)];
+        return [key,value === '' ? (isResidential(type)?frequency.percent:0) : Number(value)];
       }));
-      return {enabled:rule?.enabled !== false,discounts};
+      return {enabled:type!=='turnover'&&rule?.enabled !== false,discounts};
     })
   };
+}
+
+export function businessPricingSettings(raw) {
+  return Object.fromEntries(Object.entries(BUSINESS_PRICING).map(([type,defaults])=>{
+    const source=raw?.[type]||{};
+    const read=(key,decimals)=>numericField(source[key]??defaults[key],1000000,decimals);
+    const method=Object.hasOwn(PRICING_METHODS,source.method)&&!(type==='office'&&source.method==='room')?source.method:defaults.method;
+    const rates=defaults.roomPricing&&normalizeRoomPricing({...defaults.roomPricing,...source.roomPricing});
+    return [type,{method,hourlyRate:read('hourlyRate'),areaRate:read('areaRate',4),minimum:read('minimum'),...(rates?{roomPricing:rates}:{})}];
+  }));
 }
 
 export function documentOptions(raw) {
@@ -46,22 +57,35 @@ export function documentOptions(raw) {
 }
 
 export function discountPercent(draft, frequency = draft.frequency) {
-  if (draft.windowsOnly || frequency === 'once' || !Object.hasOwn(FREQUENCIES,frequency)) return 0;
+  if (draft.windowsOnly || draft.cleanType==='turnover' || frequency === 'once' || !Object.hasOwn(FREQUENCIES,frequency)) return 0;
   const rule = draft.quoteRules?.recurring?.[draft.cleanType];
   if (rule?.enabled === false) return 0;
-  return rule?.discounts[frequency] ?? FREQUENCIES[frequency].percent;
+  return rule?.discounts[frequency] ?? (isResidential(draft.cleanType)?FREQUENCIES[frequency].percent:0);
 }
 
 export function availableFrequencies(draft) {
-  return draft.windowsOnly || draft.quoteRules?.recurring?.[draft.cleanType]?.enabled === false ? ['once'] : Object.keys(FREQUENCIES);
+  return draft.windowsOnly || draft.cleanType==='turnover' || draft.quoteRules?.recurring?.[draft.cleanType]?.enabled === false ? ['once'] : Object.keys(FREQUENCIES);
 }
+
+export const frequencyLabel = draft => draft.cleanType==='turnover'?'Per turnover':FREQUENCIES[draft.frequency].label;
 
 // Existing drafts adopt their previous room formula on first load. New
 // walkthroughs get their own copy of the current settings.
-export function captureQuoteRules(settings, legacy = false) {
-  return normalizeQuoteRules({
-    ...(legacy ? {} : settings.quoteDefaults),
+export function captureQuoteRules(settings, legacy = false, type = 'standard') {
+  const defaults=legacy?{}:settings.quoteDefaults;
+  if(isResidential(type))return normalizeQuoteRules({
+    ...defaults,
     roomPricing:settings.roomPricing,
     basePrices:settings.basePrices
+  });
+  const service=businessPricingSettings(settings.businessPricing)[type];
+  return normalizeQuoteRules({
+    method:service.method,
+    roomPricing:{...service.roomPricing,condition:settings.roomPricing.condition},
+    hourlyRates:{[type]:service.hourlyRate},
+    areaRates:{[type]:service.areaRate},
+    minimum:service.minimum,
+    recurring:defaults?.recurring,
+    floorRoomRate:settings.quoteDefaults?.floorRoomRate
   });
 }

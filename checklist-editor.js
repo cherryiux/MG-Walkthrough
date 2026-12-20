@@ -1,8 +1,9 @@
-import {TYPES,bedPolicyText,floorDescription,cleaningService} from './pricing.mjs?v=20';
-import {parseChecklist,checklistText,defaultChecklistText} from './catalog.mjs?v=20';
-import {checklistPdf,readyPdfButtons,savePdf,sharePdf} from './pdf-export.js?v=20';
-import {documentScope} from './customer-documents.mjs?v=20';
-import {hasFullRooms} from './estimator.mjs?v=20';
+import {TYPES,bedPolicyText,floorDescription,cleaningService} from './pricing.mjs?v=21';
+import {parseChecklist,checklistText,defaultChecklistText} from './catalog.mjs?v=21';
+import {checklistPdf,readyPdfButtons,savePdf,sharePdf} from './pdf-export.js?v=21';
+import {documentScope} from './customer-documents.mjs?v=21';
+import {hasFullRooms} from './estimator.mjs?v=21';
+import {categoryFor,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=21';
 
 export function initChecklistEditor(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape,dialog=$('includedDialog');
@@ -17,9 +18,12 @@ export function initChecklistEditor(ctx){
  const policy=()=>forDefault||floorWork()&&!hasFullRooms(ctx.draft())?null:ctx.draft().bedPolicy||null;
  function shareValue(){
   const floor=floorWork();
-  if(!floor)return value();
-  const full=documentScope({...ctx.draft(),scopeText:value()});
-  return checklistText([{title:'Floor work',items:[floor]},...full]);
+  const edited={...ctx.draft(),scopeText:value()};
+  const current=!forDefault&&type===edited.cleanType;
+  const full=hasFullRooms(edited);
+  const scoped=current&&(floor||full&&categoryFor(type)!=='residential')?documentScope(edited):parseChecklist(value());
+  const terms=type==='turnover'&&(!floor||full)?[{title:'Linen arrangements',items:[RENTAL_LINEN_POLICY]}]:[];
+  return checklistText([...(floor?[{title:'Floor work',items:[floor]}]:[]),...scoped,...terms]);
  }
  const title=()=>floorWork()?cleaningService(ctx.draft()):TYPES[type];
  function load(text){const parsed=parseChecklist(text),intro=parsed.find(g=>g.title.toLowerCase()==='summary');summary=intro?.items.join(' ')||'';groups=parsed.filter(g=>g!==intro);draw();}
@@ -29,10 +33,12 @@ export function initChecklistEditor(ctx){
   dialog.querySelector('[data-check="edit"]').textContent=editing?'Preview checklist':'Edit checklist';
   $('checklistNotice').textContent=forDefault?'Edit the reusable default. Existing client agreements keep their saved scope.':editing&&floorWork()?'Edit the full-clean checklist. The room selections determine the tasks shown in the quote preview.':'This quote’s scope. Save a default to reuse changes, or apply them to this quote.';
   $('applyChecklistButton').hidden=forDefault;
-  $('checklistBedPolicy').textContent=['standard','deep'].includes(type)?bedPolicyText(policy()):'';
-  $('checklistBedPolicy').hidden=!$('checklistBedPolicy').textContent;
   const floor=floorWork();
-  const shownGroups=floor?parseChecklist(shareValue()).slice(1):groups;
+  const full=hasFullRooms(ctx.draft());
+  $('checklistBedPolicy').textContent=type==='turnover'&&(!floor||full)?RENTAL_LINEN_POLICY:['standard','deep'].includes(type)?bedPolicyText(policy()):'';
+  $('checklistBedPolicy').hidden=!$('checklistBedPolicy').textContent;
+  const currentScope=!forDefault&&full&&type===ctx.draft().cleanType&&categoryFor(type)!=='residential';
+  const shownGroups=floor||currentScope?parseChecklist(shareValue()).filter(g=>!['Floor work','Summary','Linen arrangements'].includes(g.title)):groups;
   const shownSummary=floor||summary;
   $('checklistView').innerHTML=editing?`<label for="checklistSummary">Summary</label><textarea id="checklistSummary" data-check-summary>${e(summary)}</textarea>${groups.map((g,i)=>`<section class="checklist-edit-group"><div class="checklist-edit-heading"><input aria-label="Category name" data-group-title="${i}" value="${e(g.title)}">${arrows(i,groups.length,i)}</div>${g.items.map((item,j)=>`<div class="checklist-edit-task"><span aria-hidden="true">✓</span><textarea rows="2" aria-label="Task" data-group-item="${i}" data-task-index="${j}">${e(item)}</textarea>${arrows(j,g.items.length,i,j)}</div>`).join('')}<button class="text-button" type="button" data-check="addTask" data-group="${i}">+ Add task</button></section>`).join('')}<button class="btn outline" type="button" data-check="addGroup">+ Add category</button>`:`${shownSummary?`<p class="checklist-summary">${e(shownSummary)}</p>`:''}<div class="checklist-grid">${shownGroups.map(g=>`<details class="checklist-category"><summary><span class="category-mark" aria-hidden="true">${e(g.title.slice(0,2))}</span><strong>${e(g.title)}</strong><small>${g.items.length} items ›</small></summary><ul>${g.items.map(item=>`<li>${e(item)}</li>`).join('')}</ul></details>`).join('')}</div>`;
  }
@@ -41,7 +47,7 @@ export function initChecklistEditor(ctx){
  dialog.addEventListener('input',event=>{const f=event.target;if(f.hasAttribute('data-check-summary'))summary=f.value;else if(f.dataset.groupTitle!==undefined)groups[Number(f.dataset.groupTitle)].title=f.value;else if(f.dataset.groupItem!==undefined)groups[Number(f.dataset.groupItem)].items[Number(f.dataset.taskIndex)]=f.value;});
  dialog.addEventListener('click',async event=>{const b=event.target.closest('[data-check]');if(!b)return;const action=b.dataset.check,i=Number(b.dataset.group),j=b.dataset.task===''?null:Number(b.dataset.task);
   if(action==='edit'){editing=!editing;draw();b.textContent=editing?'Preview checklist':'Edit checklist';}
-  else if(action==='reset'){if(confirm('Restore this checklist to the wording in your supplied PDF? Save as default to keep the reset.'))load(defaultChecklistText(type));}
+  else if(action==='reset'){if(confirm('Restore this checklist to its original wording? Save as default to keep the reset.'))load(defaultChecklistText(type));}
   else if(action==='addGroup'){groups.push({title:'New category',items:[]});draw();$('checklistView').querySelectorAll('[data-group-title]')[groups.length-1]?.focus();}
   else if(action==='addTask'){groups[i].items.push('');draw();$('checklistView').querySelector(`[data-group-item="${i}"][data-task-index="${groups[i].items.length-1}"]`)?.focus();}
   else if(['up','down','remove'].includes(action)){const list=j===null?groups:groups[i].items,index=j===null?i:j;if(action==='remove')list.splice(index,1);else{const next=index+(action==='up'?-1:1);if(next>=0&&next<list.length)[list[index],list[next]]=[list[next],list[index]];}draw();}
@@ -49,7 +55,11 @@ export function initChecklistEditor(ctx){
   else if(action==='save'||action==='apply'){
    if(groups.some(g=>!g.title.trim()||g.items.some(item=>!item.trim()))){$('checklistStatus').textContent='Fill in empty category names and tasks, or remove them before saving.';return;}
    if(action==='save'){if(ctx.saveOffice({...ctx.office(),settings:{...ctx.office().settings,checklists:{...ctx.office().settings.checklists,[type]:value()}}}))$('checklistStatus').textContent='Default saved for '+TYPES[type]+'.';}
-   else{if(type!==ctx.draft().cleanType&&!ctx.office().settings.enabledTypes.includes(type)){$('checklistStatus').textContent='Enable this cleaning type in Settings to use it on a quote.';return;}ctx.mutate(()=>{ctx.setCleaningType(type);ctx.draft().scopeText=value();});dialog.close();ctx.message('Checklist applied to this quote.');}
+   else{
+    if(categoryFor(type)!==categoryFor(ctx.draft().cleanType)){$('checklistStatus').textContent='Choose that service on the walkthrough first.';return;}
+    if(type!==ctx.draft().cleanType&&!ctx.office().settings.enabledTypes.includes(type)){$('checklistStatus').textContent='Enable this cleaning type in Settings to use it on a quote.';return;}
+    ctx.mutate(()=>{ctx.setCleaningType(type);ctx.draft().scopeText=value();});dialog.close();ctx.message('Checklist applied to this quote.');
+   }
   }else if(action==='copy'){try{await navigator.clipboard.writeText(title()+'\n\n'+shareValue());$('checklistStatus').textContent='Checklist copied.';}catch{$('checklistStatus').textContent='Copy is unavailable in this browser.';}}
  });
  return {open};

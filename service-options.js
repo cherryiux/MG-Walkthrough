@@ -1,5 +1,6 @@
-import {ROOMS,quantity,money,cents} from './pricing.mjs?v=20';
-import {normalizeRoomShortcuts,normalizeRoomPriceChoices,roomChoicePrice,roomNameKey,walkthroughRoomCounters} from './room-options.mjs?v=20';
+import {ROOMS,quantity,money,cents} from './pricing.mjs?v=21';
+import {normalizeRoomShortcuts,normalizeRoomPriceChoices,roomChoicePrice,roomNameKey,walkthroughRoomCounters,roomPresetsFor} from './room-options.mjs?v=21';
+import {isResidential} from './service-categories.mjs?v=21';
 
 export function initServiceOptions(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
@@ -8,10 +9,12 @@ export function initServiceOptions(ctx){
  document.querySelector('[data-settings-section="house"]').insertAdjacentHTML('beforeend',`<details class="scope" id="roomShortcutSettings"><summary>Room shortcuts & price choices</summary><h3>Room shortcuts</h3><div id="roomShortcutChips" class="setting-chips"></div><div class="add-row"><input id="newRoomShortcut" maxlength="100" placeholder="e.g. Playroom" aria-label="New room shortcut"><button type="button" class="btn secondary" data-room-setting="addName">Add room</button></div><h3>Room price choices</h3><p class="hint">New rooms start with the first saved price. Removing a choice keeps rates already used in walkthroughs and agreements. A custom amount is always available.</p><div id="roomPriceChips" class="setting-chips"></div><div class="add-row">${ctx.priceInput('id="newRoomPriceChoice" aria-label="New room price choice"','','e.g. 40')}<button type="button" class="btn secondary" data-room-setting="addPrice">Add price</button></div><p id="roomShortcutStatus" class="hint" role="status"></p></details>`);
  let editingId=null,shortcutDraft=[],priceDraft=[];
  const settings=()=>ctx.office().settings;
- const shortcuts=()=>normalizeRoomShortcuts([...settings().roomShortcuts,...settings().roomCounters.filter(room=>room.name).map(room=>room.name)]);
+ const roomPresets=()=>roomPresetsFor(ctx.draft(),settings());
+ const shortcuts=()=>normalizeRoomShortcuts([...(ctx.draft().cleanType==='office'?[]:settings().roomShortcuts),...roomPresets().filter(room=>room.name).map(room=>room.name)]);
  const prices=()=>settings().roomPriceChoices;
+ const showRoomPrice=()=>isResidential(ctx.draft().cleanType)||ctx.draft().pricingMethod==='room';
  const roomByName=name=>ctx.draft().customRooms.find(room=>roomNameKey(room.name)===roomNameKey(name));
- const presetByName=name=>settings().roomCounters.find(room=>room.name&&roomNameKey(room.name)===roomNameKey(name));
+ const presetByName=name=>roomPresets().find(room=>room.name&&roomNameKey(room.name)===roomNameKey(name));
  function priceForName(name){
   const preset=presetByName(name);
   const saved=ctx.draft().customRooms.find(room=>room.id===preset?.id)||roomByName(name);
@@ -24,32 +27,45 @@ export function initServiceOptions(ctx){
  }
  function editRoom(id){
   const saved=ctx.draft().customRooms.find(room=>room.id===id);
-  const room=saved||settings().roomCounters.find(room=>room.id===id);
+  const room=saved||roomPresets().find(room=>room.id===id);
   editingId=room?.id||null;
   const names=shortcuts(),match=room?names.findIndex(name=>roomNameKey(name)===roomNameKey(room.name)):-1;
   $('roomEditorTitle').textContent=room?'Edit room':'Add a room';$('roomPreset').innerHTML=names.map((n,i)=>`<option value="${i}">${e(n)}</option>`).join('')+'<option value="custom">Custom room…</option>';
   $('roomPreset').value=room?(match<0?'custom':String(match)):(names.length?'0':'custom');
-  $('roomPreset').disabled=Boolean(id&&settings().roomCounters.some(preset=>preset.id===id));
+  $('roomPreset').disabled=Boolean(id&&roomPresets().some(preset=>preset.id===id));
   $('roomName').value=room?.name||names[0]||'';
   $('customRoomNameField').hidden=$('roomPreset').value!=='custom';
   $('roomName').readOnly=$('roomPreset').disabled;
+  const byRoom=showRoomPrice();
+  $('roomPriceChoice').hidden=$('roomPriceChoice').labels[0].hidden=!byRoom;
+  $('roomPriceChoice').disabled=!byRoom;
   priceOptions(room?.price??priceForName($('roomName').value));
+  $('roomEditorForm').querySelector('.hint').hidden=!byRoom;
+  if(!byRoom)$('customRoomPriceField').hidden=true;
   $('removeCustomRoom').hidden=!saved;$('roomEditorError').textContent='';$('roomEditorDialog').showModal();
  }
- $('roomPreset').addEventListener('change',()=>{const custom=$('roomPreset').value==='custom';$('customRoomNameField').hidden=!custom;$('roomName').value=custom?'':shortcuts()[Number($('roomPreset').value)];if(!editingId)priceOptions(priceForName($('roomName').value));$('roomEditorError').textContent='';if(custom)$('roomName').focus();});
+ $('roomPreset').addEventListener('change',()=>{const custom=$('roomPreset').value==='custom';$('customRoomNameField').hidden=!custom;$('roomName').value=custom?'':shortcuts()[Number($('roomPreset').value)];if(!editingId&&!$('roomPriceChoice').hidden)priceOptions(priceForName($('roomName').value));$('roomEditorError').textContent='';if(custom)$('roomName').focus();});
  $('roomPriceChoice').addEventListener('change',()=>{const custom=$('roomPriceChoice').value==='custom';$('customRoomPriceField').hidden=!custom;$('customRoomPrice').value=custom?'':$('roomPriceChoice').value;$('roomEditorError').textContent='';if(custom)$('customRoomPrice').focus();});
  $('roomEditorForm').addEventListener('submit',event=>{
-  event.preventDefault();const name=$('roomName').value.trim(),price=$('customRoomPrice').value;if(!name)return;
+  event.preventDefault();
+  const name=$('roomName').value.trim(),byRoom=showRoomPrice(),price=byRoom?$('customRoomPrice').value:'';
+  if(!name)return;
   const d=ctx.draft(),edited=d.customRooms.find(room=>room.id===editingId);
   const targetPreset=presetByName(name);
   const existing=d.customRooms.find(room=>room.id===targetPreset?.id)||roomByName(name);
   if(editingId&&targetPreset&&targetPreset.id!==editingId&&(!edited||roomNameKey(edited.name)!==roomNameKey(name))){$('roomEditorError').textContent='That room already has a counter. Edit that counter to change its rate.';return;}
-  if(existing&&existing!==edited&&(editingId||(existing.count||d.floorRooms[existing.id])&&cents(existing.price)!==cents(price))){$('roomEditorError').textContent='That room already has a counter. Edit its room card to change the rate, or use a different name.';return;}
+  const differentRate=byRoom&&existing&&cents(existing.price)!==cents(price);
+  if(existing&&existing!==edited&&(editingId||differentRate&&(existing.count||d.floorRooms[existing.id]))){
+   $('roomEditorError').textContent='That room already has a counter. Edit its room card to change its rate, or use a different name.';
+   return;
+  }
   ctx.mutate(()=>{
-   if(edited){edited.name=name;edited.price=price;edited.usesDefault=false;}
+   if(edited){edited.name=name;if(byRoom){edited.price=price;edited.usesDefault=false;}}
    else if(existing){
-    if(cents(existing.price)!==cents(price))existing.usesDefault=false;
-    existing.price=price;
+    if(byRoom){
+      if(cents(existing.price)!==cents(price))existing.usesDefault=false;
+      existing.price=price;
+    }
     existing.count=quantity(existing.count+1);
    }
    else d.customRooms.push({id:editingId||targetPreset?.id||'room-'+ctx.uid(),name,price,count:editingId?0:1,usesDefault:false});
@@ -79,18 +95,21 @@ export function initServiceOptions(ctx){
    const d=ctx.draft(),room=d.customRooms.find(room=>room.id===id);
    if(room)room.count=quantity(room.count+Number(b.dataset.delta));
    else if(Number(b.dataset.delta)>0){
-    const preset=settings().roomCounters.find(room=>room.id===id);
+    const preset=roomPresets().find(room=>room.id===id);
     if(preset)d.customRooms.push({id,name:preset.name,price:preset.price,count:1,usesDefault:true});
    }
   });
  });
  return {
   renderRooms(){
-   $('rooms').innerHTML=walkthroughRoomCounters(ctx.draft(),settings().roomCounters).map(room=>{
+   const office=ctx.draft().cleanType==='office';
+   const byRoom=showRoomPrice();
+   $('rooms').innerHTML=walkthroughRoomCounters(ctx.draft(),roomPresets()).map(room=>{
     const {id,name,count}=room;
     if(Object.hasOwn(ROOMS,id))return `<div class="room"><span class="room-name">${e(name)}</span>${ctx.counterControls(id,name,count,true)}</div>`;
     const controls=ctx.counterControls(id,name,count,true,'customRoomCount');
-    return `<div class="room custom-room"><button type="button" class="room-name room-edit-name" data-action="editRoom" data-id="${e(id)}" aria-label="Edit ${e(name)} price" aria-haspopup="dialog">${e(name)}${settings().showPriceEditPencils?' <span aria-hidden="true">✎</span>':''}</button>${controls}</div>`;
+    if(office&&!byRoom&&roomPresets().some(preset=>preset.id===id))return `<div class="room custom-room"><span class="room-name">${e(name)}</span>${controls}</div>`;
+    return `<div class="room custom-room"><button type="button" class="room-name room-edit-name" data-action="editRoom" data-id="${e(id)}" aria-label="Edit ${e(name)}${byRoom?' price':''}" aria-haspopup="dialog">${e(name)}${settings().showPriceEditPencils?' <span aria-hidden="true">✎</span>':''}</button>${controls}</div>`;
    }).join('')||'<p class="hint">No room counters are displayed. <button type="button" class="text-button" data-action="organizeRooms">Organize rooms</button></p>';
   },
   settingsOpened(){shortcutDraft=[...settings().roomShortcuts];priceDraft=[...prices()];$('roomShortcutStatus').textContent='';drawSettings();},

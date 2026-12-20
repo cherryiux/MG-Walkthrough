@@ -1,4 +1,6 @@
-import {SERVICE_CHECKLISTS} from './service-checklists.mjs?v=20';
+import {SERVICE_CHECKLISTS as HOMES} from './service-checklists.mjs?v=21';
+import {BUSINESS_CHECKLISTS,SERVICE_CATEGORIES,categoryFor} from './service-categories.mjs?v=21';
+const SERVICE_CHECKLISTS={...HOMES,...BUSINESS_CHECKLISTS};
 export {SERVICE_CHECKLISTS};
 export const EXTRA_PRESETS=[
  {id:'fridge',name:'Inside fridge',unit:'per fridge',icon:'▤'},
@@ -13,7 +15,10 @@ export const EXTRA_PRESETS=[
  {id:'baseboards',name:'Baseboards',unit:'per job',icon:'⌑'},
  {id:'walls',name:'Walls',unit:'per job',icon:'▨'},
  {id:'declutter',name:'Decluttering',unit:'per job',icon:'◇'},
- {id:'bedMaking',name:'Bed making / linen changes',unit:'per bed',icon:'▰'}
+ {id:'bedMaking',name:'Bed making / linen changes',unit:'per bed',icon:'▰'},
+ {id:'microwave',name:'Inside breakroom microwave',unit:'per appliance',icon:'▣',categories:['commercial']},
+ {id:'carpetSpot',name:'Carpet spot cleaning',unit:'per job',icon:'◇',categories:['commercial','rental']},
+ {id:'entryGlass',name:'Entry glass detail',unit:'per job',icon:'▤',categories:['commercial']}
 ];
 export const WINDOW_SERVICES=[
  {id:'interiorWindows',name:'Interior glass'},
@@ -21,6 +26,13 @@ export const WINDOW_SERVICES=[
  {id:'windowSills',name:'Sills / seals / tracks'}
 ];
 export const isWindowExtra=extra=>WINDOW_SERVICES.some(service=>service.id===extra.presetId);
+const officeExtras=['baseboards','walls',...WINDOW_SERVICES.map(service=>service.id)];
+export function extraFitsService(preset,type){
+ const category=categoryFor(type);
+ if(preset.categories)return preset.categories.includes(category);
+ if(category==='commercial')return officeExtras.includes(preset.id);
+ return category==='residential'||!['bedMaking','dishes'].includes(preset.id);
+}
 export const isDishesName=name=>/^dishes$/i.test(name.trim());
 const shared={
  'All rooms':['Dust accessible surfaces','Remove reachable cobwebs','Vacuum and mop suitable floors','Empty small waste bins'],
@@ -50,7 +62,8 @@ export function normalizeCustomExtras(raw){
  for(const item of Array.isArray(raw)?raw:[]){
   if(!item||typeof item.id!=='string'||!/^extra-[\w-]{1,80}$/.test(item.id)||seen.has(item.id)||typeof item.name!=='string'||!item.name.trim())continue;
   seen.add(item.id);
-  presets.push({id:item.id,name:item.name.trim().slice(0,100),unit:'per item',icon:'+'});
+  const categories=Array.isArray(item.categories)?Object.keys(SERVICE_CATEGORIES).filter(key=>item.categories.includes(key)):['residential'];
+  presets.push({id:item.id,name:item.name.trim().slice(0,100),unit:'per item',icon:'+',categories});
  }
  return presets;
 }

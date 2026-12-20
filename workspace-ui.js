@@ -1,12 +1,13 @@
-import {ROUNDING,FREQUENCIES,calculate,money,roomDescriptions,bedPolicyText,floorDescription,cleaningService} from './pricing.mjs?v=20';
+import {ROUNDING,calculate,money,roomDescriptions,bedPolicyText,floorDescription,cleaningService} from './pricing.mjs?v=21';
 
-import {documentScope} from './customer-documents.mjs?v=20';
+import {frequencyLabel} from './quote-rules.mjs?v=21';
+import {documentScope} from './customer-documents.mjs?v=21';
 
 export function initWorkspaceUI(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
- const titles={business:'Business information',methods:'Pricing method & minimum',house:'House cleaning prices',cleanings:'Cleaning types & recurring visits',extras:'Window prices',customer:'What your client sees',multipliers:'Service & condition multipliers',order:'Organize extras',rounding:'Total rounding'};
+ const titles={business:'Business information',methods:'Pricing method & minimum',house:'House cleaning prices',businessRates:'Commercial & turnover prices',cleanings:'Cleaning types & recurring visits',extras:'Window prices',customer:'What your client sees',multipliers:'Service & condition multipliers',order:'Organize extras',rounding:'Total rounding'};
  const groups=[
-  {title:'Pricing',links:[['methods','Set how you charge, your rates, and minimums'],['house','Set room rates and choose which counters appear'],['multipliers','Set service and condition multipliers'],['rounding','Choose how totals round']]},
+  {title:'Pricing',links:[['methods','Set residential pricing methods and minimums'],['house','Set room rates and choose which counters appear'],['businessRates','Set office and short-term rental rates'],['multipliers','Set service and condition multipliers'],['rounding','Choose how totals round']]},
   {title:'Services',links:[['cleanings','Choose your services and repeat-visit discounts'],['order','Set prices, add presets, and change their order'],['extras','Set rates for the window tally'],['checklists','Edit what each cleaning includes']]},
   {title:'Client documents',links:[['customer','Choose what appears on estimates and invoices'],['business','Update your contact and payment details']]}
  ];
@@ -104,7 +105,7 @@ export function initWorkspaceUI(ctx){
  $('quoteLines').insertAdjacentHTML('afterend','<button type="button" class="text-button light" data-action="priceDetails">Price details & rounding ›</button>');
  $('quoteRounding').addEventListener('change',()=>ctx.mutate(()=>ctx.draft().roundingMode=$('quoteRounding').value));
  document.addEventListener('click',event=>{const b=event.target.closest('[data-drawer]');if(b){$('settingsDrawer').close();if(b.dataset.drawer==='new')ctx.newWalkthrough();else if(b.dataset.drawer==='settings')ctx.showSettings();else if(b.dataset.drawer==='included')ctx.featureUI.openChecklist();}
-  const info=event.target.closest('[data-action="clientInfo"]');if(info){const p=ctx.office().clients.find(p=>p.id===info.dataset.id);if(!p)return;const d=p.agreement,r=calculate(d);$('clientInfoBody').innerHTML=`<h3>${e(d.client)}</h3><p class="client-info-contact">${e([d.phone,d.address].filter(Boolean).join('\n'))||'No contact details saved.'}</p><p class="client-info-price">${money(r.total)} <small>/ visit${r.missing.length?' · incomplete pricing':''}</small></p><p>${e(cleaningService(d))} · ${e(FREQUENCIES[d.frequency].label)}</p><p>${e(roomDescriptions(d).join(' · '))}</p>${floorDescription(d)?`<p>${e(floorDescription(d))}</p>`:''}${d.bedPolicy?`<p>${e(bedPolicyText(d.bedPolicy))}</p>`:''}<h3>Agreed services & extras</h3><div class="client-info-scope">${e(documentScope(d).map(group=>group.title+'\n'+group.items.join('\n')).join('\n\n')||'No full-clean checklist included.')}</div>${d.extras.length?`<ul>${d.extras.map(x=>`<li>${e(x.name)} · ${x.quantity} × ${x.price===''?'Unquoted':money(Math.round(Number(x.price)*100))}</li>`).join('')}</ul>`:''}${d.notes?`<h3>Client notes</h3><p>${e(d.notes)}</p>`:''}<p class="hint">Load agreed terms, then use Client details to edit contact information or save updated prices.</p>`;$('clientInfoLoad').dataset.id=p.id;$('clientsDialog').close();$('clientInfoDialog').showModal();}
+  const info=event.target.closest('[data-action="clientInfo"]');if(info){const p=ctx.office().clients.find(p=>p.id===info.dataset.id);if(!p)return;const d=p.agreement,r=calculate(d);$('clientInfoBody').innerHTML=`<h3>${e(d.client)}</h3><p class="client-info-contact">${e([d.phone,d.address].filter(Boolean).join('\n'))||'No contact details saved.'}</p><p class="client-info-price">${money(r.total)} <small>/ visit${r.missing.length?' · incomplete pricing':''}</small></p><p>${e(cleaningService(d))} · ${e(frequencyLabel(d))}</p><p>${e(roomDescriptions(d).join(' · '))}</p>${floorDescription(d)?`<p>${e(floorDescription(d))}</p>`:''}${d.bedPolicy?`<p>${e(bedPolicyText(d.bedPolicy))}</p>`:''}<h3>Agreed services & extras</h3><div class="client-info-scope">${e(documentScope(d).map(group=>group.title+'\n'+group.items.join('\n')).join('\n\n')||'No full-clean checklist included.')}</div>${d.extras.length?`<ul>${d.extras.map(x=>`<li>${e(x.name)} · ${x.quantity} × ${x.price===''?'Unquoted':money(Math.round(Number(x.price)*100))}</li>`).join('')}</ul>`:''}${d.notes?`<h3>Client notes</h3><p>${e(d.notes)}</p>`:''}<p class="hint">Load agreed terms, then use Client details to edit contact information or save updated prices.</p>`;$('clientInfoLoad').dataset.id=p.id;$('clientsDialog').close();$('clientInfoDialog').showModal();}
  });
  $('clientInfoLoad').addEventListener('click',()=>{const id=$('clientInfoLoad').dataset.id;$('clientInfoDialog').close();ctx.featureUI.loadAgreement(id);});
  function open(){$('settingsDrawer').showModal();}
@@ -116,6 +117,7 @@ export function initWorkspaceUI(ctx){
   open,openSettings,
   settingsSaved(){
    form.elements.applyPricingMethod.checked=false;
+   form.elements.applyBusinessPricing.checked=false;
    $('settingsStatus').textContent='Settings saved';
   },
   renderSummary(){$('quoteRounding').value=ctx.draft().roundingMode||'none';$('settingsDrawer').querySelector('[data-drawer=included]').hidden=ctx.draft().windowsOnly;}

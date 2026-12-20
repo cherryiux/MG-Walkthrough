@@ -1,6 +1,6 @@
-import {migrate,normalizeSettings,normalizeRecords,clone,today} from './pricing.mjs?v=20';
-import {normalizeEstimateDrafts} from './estimate-drafts.mjs?v=20';
-import {captureQuoteRules} from './quote-rules.mjs?v=20';
+import {migrate,normalizeSettings,normalizeRecords,clone,today} from './pricing.mjs?v=21';
+import {normalizeEstimateDrafts} from './estimate-drafts.mjs?v=21';
+import {captureQuoteRules} from './quote-rules.mjs?v=21';
 export const searchKey=value=>String(value||'').normalize('NFKC').trim().toLocaleLowerCase();
 export function normalizeClients(raw){
  if(!Array.isArray(raw))throw new Error('The client list is invalid.');
@@ -20,7 +20,7 @@ export function normalizeOffice(raw={}){
  const records=normalizeRecords(raw.records||[]);
  const settings=normalizeSettings(raw.settings);
  const estimateDrafts=normalizeEstimateDrafts(raw.estimateDrafts);
- for(const item of estimateDrafts)if(!item.draft.quoteRules)item.draft.quoteRules=captureQuoteRules(settings,true);
+ for(const item of estimateDrafts)if(!item.draft.quoteRules)item.draft.quoteRules=captureQuoteRules(settings,true,item.draft.cleanType);
  return {settings,records,clients:Object.hasOwn(raw,'clients')?normalizeClients(raw.clients):profilesFromRecords(records),estimateDrafts};
 }
 export function clientMatches(clients,query){const term=searchKey(query);return clients.filter(c=>[c.agreement.client,c.agreement.address,c.agreement.phone].some(v=>searchKey(v).includes(term))).sort((a,b)=>a.agreement.client.localeCompare(b.agreement.client));}

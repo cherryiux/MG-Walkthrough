@@ -1,8 +1,9 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName} from './catalog.mjs?v=20';
-import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=20';
-import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=20';
-import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions} from './quote-rules.mjs?v=20';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService} from './catalog.mjs?v=21';
+import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=21';
+import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=21';
+import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,businessPricingSettings} from './quote-rules.mjs?v=21';
+import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=21';
 export {CLEANING_TYPES as TYPES,FREQUENCIES};
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 const TYPES = CLEANING_TYPES;
@@ -48,6 +49,7 @@ export function migrate(raw) {
   for (const key of ['client','phone','address','visitDate','serviceDate','dueDate','notes','privateNotes','invoiceNumber','paymentNotes','scopeText']) if(typeof source[key]==='string') out[key]=source[key];
   out.cleanType=Object.hasOwn(TYPES,source.cleanType)?source.cleanType:'standard';
   out.frequency=Object.hasOwn(FREQUENCIES,source.frequency)?source.frequency:'once';
+  if(out.cleanType==='turnover')out.frequency='once';
   out.condition=Object.hasOwn(CONDITIONS,source.condition)?source.condition:'average';
   out.basePrice=cents(source.basePrice)===null?'':String(source.basePrice);
   out.windowPrice=cents(source.windowPrice)===null?'':String(source.windowPrice);
@@ -70,7 +72,7 @@ export function migrate(raw) {
   out.floorRate=numericField(source.floorRate,1000000);
   out.beds=quantity(source.beds);out.bedPolicy=source.bedPolicy&&typeof source.bedPolicy==='object'?normalizeBedPolicy(source.bedPolicy):out.beds?normalizeBedPolicy():null;
   if(typeof source.estimateDraftId==='string')out.estimateDraftId=source.estimateDraftId;
-  if(!source.pricingMode&&out.pricingMode==='auto'&&!Object.values(out.rooms).some(Boolean)&&!out.customRooms.some(r=>r.count))out.rooms={...DEFAULT_ROOMS};
+  if(!source.pricingMode&&isResidential(out.cleanType)&&out.pricingMode==='auto'&&!Object.values(out.rooms).some(Boolean)&&!out.customRooms.some(r=>r.count))out.rooms={...DEFAULT_ROOMS};
   out.counts.windows=quantity(source.counts?.windows);
   const ids=new Set(['windows']);
   for(const item of (Array.isArray(source.custom)?source.custom:[])) {
@@ -102,7 +104,7 @@ export function normalizeSettings(raw) {
   const replaceDishesIds=ids=>Array.isArray(ids)?ids.map(id=>previousDishesIds.includes(id)?'dishes':id):ids;
   defaults.extraOrder=normalizeExtraOrder(replaceDishesIds(s.extraOrder),defaults.customExtras);
   defaults.hiddenExtras=Array.isArray(s.hiddenExtras)?[...new Set(replaceDishesIds(s.hiddenExtras).filter(id=>defaults.extraOrder.includes(id)))]:[];
-  defaults.enabledTypes=Object.keys(TYPES).filter(type=>!Array.isArray(s.enabledTypes)||s.enabledTypes.includes(type));
+  defaults.enabledTypes=Object.keys(SERVICE_CATEGORIES.residential.types).filter(type=>!Array.isArray(s.enabledTypes)||s.enabledTypes.includes(type));
   if(!defaults.enabledTypes.length)defaults.enabledTypes=['standard'];
   for(const preset of defaults.customExtras)defaults.extraPrices[preset.id]='';
   defaults.bedPolicy=normalizeBedPolicy(s.bedPolicy);
@@ -111,6 +113,7 @@ export function normalizeSettings(raw) {
   defaults.roomCounters=normalizeRoomCounters(s.roomCounters);
   defaults.showPriceEditPencils=s.showPriceEditPencils!==false;
   defaults.quoteDefaults=normalizeQuoteRules(s.quoteDefaults);
+  defaults.businessPricing=businessPricingSettings(s.businessPricing);
   defaults.professionalMode=s.professionalMode===true;
   defaults.documentOptions=documentOptions(s.documentOptions);
   defaults.documentOptions.optionalExtraExclusions=[...new Set(replaceDishesIds(defaults.documentOptions.optionalExtraExclusions))];
@@ -214,6 +217,7 @@ export function makeDocument(draft,settings,kind,number,id) {
 export function offeredExtraPresets(draft,settings,{includeUnselected=false}={}) {
   const exclusions=documentOptions(settings.documentOptions).optionalExtraExclusions;
   return orderedExtras(settings).filter(preset=>{
+    if(!extraFitsService(preset,draft.cleanType))return false;
     if(settings.hiddenExtras?.includes(preset.id))return false;
     if(!includeUnselected&&exclusions.includes(preset.id))return false;
     if(preset.id==='interiorWindows'&&quantity(draft.counts?.windows))return false;

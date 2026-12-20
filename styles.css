@@ -319,6 +319,9 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 .room-counter-options {display: flex; align-items: flex-end; flex-wrap: wrap; gap: 4px 14px;}
 .room-counter-price {width: 145px; max-width: 100%; margin-top: 6px;}
 .room-counter-options .setting-check {min-height: 42px;}
+.service-category {display: flex; align-items: center; gap: 10px; margin-bottom: 10px;}
+.service-category label {margin: 0;}
+.service-category select {width: auto; max-width: 80%; padding: 6px 10px; min-height: 36px;}
 @media (max-width: 360px) {
   #floorScopeForm .dialog-body {padding-inline: 13px;}
   .floor-area-row {grid-template-columns: minmax(0,1fr) repeat(2,minmax(0,86px)); gap: 5px;}

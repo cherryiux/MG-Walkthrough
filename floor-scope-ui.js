@@ -1,6 +1,6 @@
-import {FLOOR_TASKS,floorRoomCount} from './estimator.mjs?v=20';
-import {ROOMS,floorDescription,quantity} from './pricing.mjs?v=20';
-import {walkthroughRoomCounters} from './room-options.mjs?v=20';
+import {FLOOR_TASKS,floorRoomCount} from './estimator.mjs?v=21';
+import {ROOMS,floorDescription,quantity} from './pricing.mjs?v=21';
+import {walkthroughRoomCounters,roomPresetsFor} from './room-options.mjs?v=21';
 
 export function initFloorScope({draft,settings,mutate,escape,priceInput}){
   const $=id=>document.getElementById(id);
@@ -68,7 +68,7 @@ export function initFloorScope({draft,settings,mutate,escape,priceInput}){
   });
   $('floorScopeButton').addEventListener('click',()=>{
     const d=draft(),byRoom=!d.pricingMethod||d.pricingMethod==='room';
-    areas=walkthroughRoomCounters(d,settings().roomCounters);
+    areas=walkthroughRoomCounters(d,roomPresetsFor(d,settings()));
     fields.innerHTML=areas.map(({id,name,count},index)=>{
       const floors=d.floorRooms?.[id]??0;
       return `<div class="floor-area-row"><div class="floor-room-label"><span>${escape(name)}</span>

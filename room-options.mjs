@@ -1,3 +1,5 @@
+import {OFFICE_ROOMS} from './service-categories.mjs?v=21';
+
 export const DEFAULT_ROOM_SHORTCUTS=['Office','Loft','Den','Extra living'];
 export const DEFAULT_ROOM_PRICE_CHOICES=['20','30'];
 export const ROOM_NAMES={bedrooms:'Bedrooms',bathrooms:'Bathrooms',halfBaths:'Half baths',kitchens:'Kitchens',living:'Living rooms',dining:'Dining rooms'};
@@ -8,6 +10,7 @@ const suggestedRooms=[
 ];
 
 export const roomNameKey=name=>name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+export const roomPresetsFor = (draft,settings) => draft.cleanType==='office'?OFFICE_ROOMS:settings.roomCounters;
 
 export function roomChoicePrice(value){
  if(!['string','number'].includes(typeof value)||!String(value).trim())return null;

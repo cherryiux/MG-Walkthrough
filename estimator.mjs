@@ -3,6 +3,8 @@
 // rounded to $260. Per-room weights and condition factors are our assumptions,
 // not published competitor per-room rates. A reference home is 3 bed / 2 bath,
 // with one kitchen and one living/dining area.
+import {isResidential} from './service-categories.mjs?v=21';
+
 export const DEFAULT_ROOMS={bedrooms:3,bathrooms:2,halfBaths:0,kitchens:1,living:1,dining:0};
 export const FLOOR_TASKS={sweep:'Sweep',mop:'Mop',vacuum:'Vacuum'};
 export const floorRoomCount=draft=>Object.values(draft.floorRooms||{}).reduce((sum,count)=>sum+count,0);
@@ -38,7 +40,8 @@ export function automaticBase(draft,settings){
   if(rate===''||!Number.isFinite(Number(rate))||Number(rate)<0||Number(rate)>1000000)missing.push(hourly?'Hourly rate':'Square-foot rate');
   if(!Number.isFinite(units)||units<=0||units>(hourly?10000:10000000)||(!hourly&&!Number.isInteger(units)))missing.push(hourly?'Estimated hours':'Square feet');
   if(!Number.isInteger(team)||team<1||team>100)missing.push('Team size');
-  return {amount:missing.length?null:Math.round(units*team*Number(rate)*100),missing,rate};
+  const condition=isResidential(draft.cleanType)?1:Number(settings.roomPricing?.condition?.[draft.condition]||1);
+  return {amount:missing.length?null:Math.round(units*team*Number(rate)*condition*100),missing,rate};
  }
  const model=normalizeRoomPricing(settings.roomPricing),rooms=draft.rooms||{};
  let units=0,roomCount=0;const breakdown=[];
@@ -52,7 +55,7 @@ export function automaticBase(draft,settings){
  const setup=Math.round(Number(model.setup)*100);units+=setup;
  const reference=setup+Object.entries(DEFAULT_ROOMS).reduce((sum,[key,count])=>sum+Math.round(Number(model[key])*100)*count,0);
  const custom=settings.basePrices?.[draft.cleanType],hasCustom=custom!==''&&custom!==undefined&&custom!==null&&Number.isFinite(Number(custom))&&Number(custom)>=0;
- const factor=!roomCount?1:hasCustom?(reference?Number(custom)*100/reference:0):model.multipliers[draft.cleanType]===''?null:Number(model.multipliers[draft.cleanType]);
+ const factor=!roomCount||!isResidential(draft.cleanType)?1:hasCustom?(reference?Number(custom)*100/reference:0):model.multipliers[draft.cleanType]===''?null:Number(model.multipliers[draft.cleanType]);
  const condition=roomCount?Number(model.condition[draft.condition]||1):1;
  if(factor===null||!Number.isFinite(factor))return {amount:null,roomCount,breakdown,setup,factor:null,condition,reference};
  const step=Number(model.roundTo)*100;

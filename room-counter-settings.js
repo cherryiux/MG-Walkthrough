@@ -1,4 +1,4 @@
-import {ROOM_NAMES,normalizeRoomCounters,roomNameKey} from './room-options.mjs?v=20';
+import {ROOM_NAMES,normalizeRoomCounters,roomNameKey} from './room-options.mjs?v=21';
 
 export function initRoomCounterSettings({escape,priceInput,uid}){
  const $=id=>document.getElementById(id);
