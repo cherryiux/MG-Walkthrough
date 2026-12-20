@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {normalizeSettings,migrate,calculate,makeDocument,normalizeRecords,offeredExtraPresets} from '../pricing.mjs';
 import {normalizeOffice,loadClient,saveClient} from '../clients.mjs';
 import {saveEstimateDraft,loadEstimateDraft} from '../estimate-drafts.mjs';
-import {captureQuoteRules,availableFrequencies} from '../quote-rules.mjs';
+import {captureQuoteRules,availableFrequencies,commercialMonthlyTotal} from '../quote-rules.mjs';
 import {syncAutoPrice} from '../estimator.mjs';
-import {documentScope,customerDocumentModel} from '../customer-documents.mjs';
+import {documentScope,customerDocumentModel,customerDocumentText} from '../customer-documents.mjs';
 import {roomPresetsFor,walkthroughRoomCounters} from '../room-options.mjs';
+import {checklistText} from '../catalog.mjs';
+import {ORIGINAL_BUSINESS_CHECKLISTS} from '../service-categories.mjs';
 
 function quote(type,settings,details={}) {
  const quoteRules=captureQuoteRules(settings,false,type);
@@ -72,4 +74,37 @@ test('a saved commercial draft, agreement and invoice retain their service and n
  assert.equal(office.records[0].calculation.total,9000);
  assert.equal(quote('office',office.settings,{squareFeet:'1000'}).basePrice,'200');
  assert.equal(migrate({basePrice:'150'}).cleanType,'standard');
+});
+
+test('office estimates show the recurring plan and monthly cost while invoices use the visit total',()=>{
+ const settings=normalizeSettings({quoteDefaults:{recurring:{office:{discounts:{weekly3:5}}}}});
+ const draft=quote('office',settings,{squareFeet:'1500',frequency:'weekly2',condition:'average'});
+ const visit=calculate(draft).total;
+ assert.equal(visit,12000);
+ assert.equal(commercialMonthlyTotal(draft,visit),104000);
+ assert.equal(commercialMonthlyTotal({...draft,frequency:'weekly3'},visit),156000);
+ assert.equal(calculate({...draft,frequency:'weekly3'}).total,11400);
+ assert.equal(commercialMonthlyTotal({...draft,frequency:'once'},visit),null);
+ assert.deepEqual(availableFrequencies({...draft,quoteRules:{recurring:{office:{enabled:false}}}}),['once']);
+ const estimate=makeDocument(draft,settings,'estimate','EST-O','est');
+ const restored=normalizeRecords([estimate])[0];
+ assert.equal(restored.draft.frequency,'weekly2');
+ assert.equal(customerDocumentModel(restored).monthlyTotal,104000);
+ assert.match(customerDocumentText(restored),/2 times a week[\s\S]*Price per visit: \$120\.00[\s\S]*Estimated monthly total: \$1,040\.00/);
+ const invoice=customerDocumentModel(makeDocument(draft,settings,'invoice','INV-O','inv'));
+ assert.equal(invoice.total,12000);
+ assert.equal(invoice.monthlyTotal,null);
+ assert.equal(migrate({...draft,cleanType:'standard'}).frequency,'once');
+});
+
+test('reviewed business templates replace original defaults while preserving custom scopes',()=>{
+ const original=ORIGINAL_BUSINESS_CHECKLISTS.office;
+ const oldText=checklistText([{title:'Summary',items:[original.summary]},...original.groups]);
+ const custom=oldText+'\\n\\n[Special requests]\\n• Check the lobby plant stand.';
+ const settings=normalizeSettings({checklistVersion:1,checklists:{office:oldText}});
+ assert.match(settings.checklists.office,/Replace bin liners/);
+ assert.match(settings.checklists.turnover,/completion photos when agreed/);
+ assert.equal(normalizeSettings({checklistVersion:1,checklists:{office:custom}}).checklists.office,custom);
+ const saved=makeDocument(quote('office',settings,{squareFeet:'1000',scopeText:oldText}),settings,'estimate','EST-OLD','old');
+ assert.equal(normalizeRecords([saved])[0].draft.scopeText,oldText);
 });

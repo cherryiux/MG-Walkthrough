@@ -1,9 +1,9 @@
-import {initChecklistEditor} from './checklist-editor.js?v=21';
-import {MARKET} from './catalog.mjs?v=21';
-import {clientMatches,loadClient,saveClient,searchKey} from './clients.mjs?v=21';
-import {TYPES,calculate,money,cents} from './pricing.mjs?v=21';
-import {frequencyLabel} from './quote-rules.mjs?v=21';
-import {BUSINESS_MARKET,isResidential} from './service-categories.mjs?v=21';
+import {initChecklistEditor} from './checklist-editor.js?v=22';
+import {MARKET} from './catalog.mjs?v=22';
+import {clientMatches,loadClient,saveClient,searchKey} from './clients.mjs?v=22';
+import {TYPES,calculate,money,cents} from './pricing.mjs?v=22';
+import {frequencyLabel} from './quote-rules.mjs?v=22';
+import {BUSINESS_MARKET,isResidential} from './service-categories.mjs?v=22';
 
 export function initFeatures(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;

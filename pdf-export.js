@@ -1,6 +1,6 @@
-import {TYPES,money,bedPolicyText} from './pricing.mjs?v=21';
-import {parseChecklist} from './catalog.mjs?v=21';
-import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE} from './customer-documents.mjs?v=21';
+import {TYPES,money,bedPolicyText} from './pricing.mjs?v=22';
+import {parseChecklist} from './catalog.mjs?v=22';
+import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE} from './customer-documents.mjs?v=22';
 
 let fonts=null,logoImage=null,wordmark=null,loading=null;
 const pdfUrls=new WeakMap();
@@ -45,14 +45,15 @@ function writer(business,title,number='',compact=false){
  let y=22,activeSection='';
  function style(size=10,bold=false,color=ink){doc.setFont('Lato',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);}
  function header(continued=false){
-  const branded=Boolean(number),nameLeft=branded&&!continued?left+17:left;
+  const nameLeft=continued?left:left+17;
   const size=continued?11:18;
   style(size,true);
-  if(branded){doc.setFont('times','bold');if(!continued)doc.addImage(logoImage,'PNG',left,12,14,10.8,'hummingbird');}
+  doc.setFont('times','bold');
+  if(!continued)doc.addImage(logoImage,'PNG',left,12,14,10.8,'hummingbird');
   const businessName=business.businessName||'MG Cleaners';
-  const name=doc.splitTextToSize(branded?businessName.toUpperCase():businessName,width-(nameLeft-left)-60);
+  const name=doc.splitTextToSize(businessName.toUpperCase(),width-(nameLeft-left)-60);
   const baseline=continued?17:21;
-  if(branded&&!continued&&businessName.toUpperCase()==='MG CLEANERS'){
+  if(!continued&&businessName.toUpperCase()==='MG CLEANERS'){
    const markHeight=8;
    doc.addImage(wordmark.data,'PNG',nameLeft,baseline-markHeight*.8,markHeight*wordmark.ratio,markHeight,'wordmark');
    doc.text(name,nameLeft,baseline,{renderingMode:'invisible'});
@@ -159,6 +160,10 @@ export function documentPdf(document){
  if(m.extras.length){w.section('Additional requested work');if(compact)w.paragraph(m.extras.join(' · '));else m.extras.forEach(w.bullet);}
  if(m.breakdown.length){w.section('Price breakdown');m.breakdown.forEach(w.bullet);}
  w.total(m.totalLabel,m.total);
+ if(m.monthlyTotal!==null){
+  w.total('Estimated monthly total',m.monthlyTotal);
+  w.paragraph(m.monthlyNote,{size:8});
+ }
  if(m.scope.length){
   w.section(m.scopeLabel);
   if(compact)w.checklist(m.scope,m.optionalExtras.length?32:10);

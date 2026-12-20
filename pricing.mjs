@@ -1,9 +1,9 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService} from './catalog.mjs?v=21';
-import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=21';
-import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=21';
-import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,businessPricingSettings} from './quote-rules.mjs?v=21';
-import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=21';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=22';
+import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=22';
+import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=22';
+import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,businessPricingSettings,frequencyOptions} from './quote-rules.mjs?v=22';
+import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=22';
 export {CLEANING_TYPES as TYPES,FREQUENCIES};
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 const TYPES = CLEANING_TYPES;
@@ -48,7 +48,7 @@ export function migrate(raw) {
   const out={...fresh()};
   for (const key of ['client','phone','address','visitDate','serviceDate','dueDate','notes','privateNotes','invoiceNumber','paymentNotes','scopeText']) if(typeof source[key]==='string') out[key]=source[key];
   out.cleanType=Object.hasOwn(TYPES,source.cleanType)?source.cleanType:'standard';
-  out.frequency=Object.hasOwn(FREQUENCIES,source.frequency)?source.frequency:'once';
+  out.frequency=Object.hasOwn(frequencyOptions(out.cleanType),source.frequency)?source.frequency:'once';
   if(out.cleanType==='turnover')out.frequency='once';
   out.condition=Object.hasOwn(CONDITIONS,source.condition)?source.condition:'average';
   out.basePrice=cents(source.basePrice)===null?'':String(source.basePrice);
@@ -95,7 +95,12 @@ export function defaultSettings() {return {businessName:'MG Cleaners',contact:''
 export function normalizeSettings(raw) {
   const defaults=defaultSettings(), s=raw&&typeof raw==='object'?raw:{};
   for(const k of ['businessName','contact','paymentNotes']) if(typeof s[k]==='string') defaults[k]=s[k];
-  for(const k of Object.keys(TYPES)) { defaults.basePrices[k]=cents(s.basePrices?.[k])===null?'':String(s.basePrices[k]); const value=s.checklists?.[k]; defaults.checklists[k]=typeof value==='string'&&(s.checklistVersion===1||value.trim()&&value!==checklistText(legacyStarterChecklist(k)))?value:defaultChecklistText(k); }
+  for(const k of Object.keys(TYPES)) {
+    defaults.basePrices[k]=cents(s.basePrices?.[k])===null?'':String(s.basePrices[k]);
+    const value=s.checklists?.[k];
+    const saved=typeof value==='string'&&(s.checklistVersion===1||value.trim()&&value!==checklistText(legacyStarterChecklist(k)));
+    defaults.checklists[k]=saved&&!isOriginalBusinessChecklist(k,value)?value:defaultChecklistText(k);
+  }
   defaults.checklistVersion=1;
   defaults.roundingMode=Object.hasOwn(ROUNDING,s.roundingMode)?s.roundingMode:'nearest10';
   defaults.customExtras=normalizeCustomExtras(s.customExtras);

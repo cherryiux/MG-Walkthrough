@@ -1,9 +1,22 @@
-import {normalizeRoomPricing} from './estimator.mjs?v=21';
-import {BUSINESS_PRICING,CLEANING_TYPES,isResidential} from './service-categories.mjs?v=21';
+import {normalizeRoomPricing} from './estimator.mjs?v=22';
+import {BUSINESS_PRICING,CLEANING_TYPES,isResidential} from './service-categories.mjs?v=22';
 export {CLEANING_TYPES};
 
 export const PRICING_METHODS = {room:'By room', hourly:'Hourly', area:'By square foot'};
 export const FREQUENCIES = {once:{label:'One time',percent:0},four:{label:'Every 4 weeks',percent:5},two:{label:'Every 2 weeks',percent:10},weekly:{label:'Every week',percent:15}};
+const OFFICE_VISITS = {four:0.25,two:0.5,weekly:1,weekly2:2,weekly3:3,weekly4:4,weekly5:5,weekly6:6,weekly7:7};
+const OFFICE_FREQUENCIES = {
+  ...FREQUENCIES,
+  weekly:{label:'Once a week',percent:0},
+  ...Object.fromEntries([2,3,4,5,6,7].map(visits=>['weekly'+visits,{label:visits+' times a week',percent:0}]))
+};
+export const frequencyOptions = type => type==='office'?OFFICE_FREQUENCIES:FREQUENCIES;
+export const MONTHLY_ESTIMATE_NOTE = 'Average month based on 52 weeks per year at the same price per visit.';
+
+export function commercialMonthlyTotal(draft, visitTotal) {
+  if(draft.cleanType!=='office'||draft.windowsOnly||!Object.hasOwn(OFFICE_VISITS,draft.frequency))return null;
+  return Math.round(visitTotal*OFFICE_VISITS[draft.frequency]*52/12);
+}
 export const VISIBILITY = {scope:'Services and total',total:'Total only',itemized:'Itemized prices'};
 
 export function numericField(value,max,decimals=2) {
@@ -26,7 +39,7 @@ export function normalizeQuoteRules(raw) {
     minimums: perType(type => numericField(raw?.minimums?.[type],1000000)),
     recurring: perType(type => {
       const rule = raw?.recurring?.[type];
-      const discounts = Object.fromEntries(Object.entries(FREQUENCIES).slice(1).map(([key,frequency]) => {
+      const discounts = Object.fromEntries(Object.entries(frequencyOptions(type)).slice(1).map(([key,frequency]) => {
         const value = numericField(rule?.discounts?.[key],100);
         return [key,value === '' ? (isResidential(type)?frequency.percent:0) : Number(value)];
       }));
@@ -57,17 +70,19 @@ export function documentOptions(raw) {
 }
 
 export function discountPercent(draft, frequency = draft.frequency) {
-  if (draft.windowsOnly || draft.cleanType==='turnover' || frequency === 'once' || !Object.hasOwn(FREQUENCIES,frequency)) return 0;
+  const options=frequencyOptions(draft.cleanType);
+  if (draft.windowsOnly || draft.cleanType==='turnover' || frequency === 'once' || !Object.hasOwn(options,frequency)) return 0;
   const rule = draft.quoteRules?.recurring?.[draft.cleanType];
   if (rule?.enabled === false) return 0;
-  return rule?.discounts[frequency] ?? (isResidential(draft.cleanType)?FREQUENCIES[frequency].percent:0);
+  return rule?.discounts?.[frequency] ?? (isResidential(draft.cleanType)?options[frequency].percent:0);
 }
 
 export function availableFrequencies(draft) {
-  return draft.windowsOnly || draft.cleanType==='turnover' || draft.quoteRules?.recurring?.[draft.cleanType]?.enabled === false ? ['once'] : Object.keys(FREQUENCIES);
+  return draft.windowsOnly || draft.cleanType==='turnover' || draft.quoteRules?.recurring?.[draft.cleanType]?.enabled === false ? ['once'] : Object.keys(frequencyOptions(draft.cleanType));
 }
 
-export const frequencyLabel = draft => draft.cleanType==='turnover'?'Per turnover':FREQUENCIES[draft.frequency].label;
+export const frequencyLabel = draft => draft.cleanType==='turnover'?'Per turnover':
+  frequencyOptions(draft.cleanType)[draft.frequency]?.label||FREQUENCIES.once.label;
 
 // Existing drafts adopt their previous room formula on first load. New
 // walkthroughs get their own copy of the current settings.

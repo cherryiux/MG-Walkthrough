@@ -1,5 +1,5 @@
-import {SERVICE_CHECKLISTS as HOMES} from './service-checklists.mjs?v=21';
-import {BUSINESS_CHECKLISTS,SERVICE_CATEGORIES,categoryFor} from './service-categories.mjs?v=21';
+import {SERVICE_CHECKLISTS as HOMES} from './service-checklists.mjs?v=22';
+import {BUSINESS_CHECKLISTS,ORIGINAL_BUSINESS_CHECKLISTS,SERVICE_CATEGORIES,categoryFor} from './service-categories.mjs?v=22';
 const SERVICE_CHECKLISTS={...HOMES,...BUSINESS_CHECKLISTS};
 export {SERVICE_CHECKLISTS};
 export const EXTRA_PRESETS=[
@@ -56,7 +56,11 @@ export function legacyStarterChecklist(type){
 }
 export function checklistText(groups){return groups.map(g=>'['+g.title+']\n'+g.items.map(item=>'• '+item).join('\n')).join('\n\n');}
 export function starterChecklist(type){return JSON.parse(JSON.stringify((SERVICE_CHECKLISTS[type]||SERVICE_CHECKLISTS.standard).groups));}
-export function defaultChecklistText(type){const data=SERVICE_CHECKLISTS[type]||SERVICE_CHECKLISTS.standard;return checklistText([{title:'Summary',items:[data.summary]},...data.groups]);}
+const serializeChecklist = data => checklistText([{title:'Summary',items:[data.summary]},...data.groups]);
+export function defaultChecklistText(type){return serializeChecklist(SERVICE_CHECKLISTS[type]||SERVICE_CHECKLISTS.standard);}
+export function isOriginalBusinessChecklist(type,value){
+ return Object.hasOwn(ORIGINAL_BUSINESS_CHECKLISTS,type)&&value===serializeChecklist(ORIGINAL_BUSINESS_CHECKLISTS[type]);
+}
 export function normalizeCustomExtras(raw){
  const seen=new Set(),presets=[];
  for(const item of Array.isArray(raw)?raw:[]){

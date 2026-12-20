@@ -1,8 +1,8 @@
-import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService} from './pricing.mjs?v=21';
-import {parseChecklist,SERVICE_CHECKLISTS} from './catalog.mjs?v=21';
-import {documentOptions,frequencyLabel} from './quote-rules.mjs?v=21';
-import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=21';
-import {BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=21';
+import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService} from './pricing.mjs?v=22';
+import {parseChecklist,SERVICE_CHECKLISTS} from './catalog.mjs?v=22';
+import {documentOptions,frequencyLabel,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=22';
+import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=22';
+import {ORIGINAL_BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=22';
 
 const factoryOptional=SERVICE_CHECKLISTS.standard.groups.find(g=>g.title.startsWith('NOT INCLUDED'));
 const agreedScope=text=>parseChecklist(text).filter(g=>g.title!==factoryOptional.title||g.items.join('\n')!==factoryOptional.items.join('\n'));
@@ -17,7 +17,7 @@ export function documentScope(draft){
   if(draft.rooms.bathrooms||draft.rooms.halfBaths)selected.add('bathrooms');
   if(draft.rooms.kitchens)selected.add('kitchens');
   if(draft.rooms.living||draft.rooms.dining)selected.add('living / dining');
-  const areas=new Set(BUSINESS_CHECKLISTS[draft.cleanType].groups.slice(1).map(group=>group.title.toLowerCase()));
+  const areas=new Set(ORIGINAL_BUSINESS_CHECKLISTS[draft.cleanType].groups.slice(1).map(group=>group.title.toLowerCase()));
   return groups.filter(group=>{
    const title=group.title.toLowerCase();
    return !areas.has(title)||selected.has(title);
@@ -64,7 +64,8 @@ export function customerDocumentModel(doc){
  if(!showDetails&&options.includeChecklist&&floorWork)scope.unshift({title:'Agreed floor work',items:[floorWork]});
  const serviceTerms=d.cleanType==='turnover'&&!d.windowsOnly&&(!floors||fullScope)?RENTAL_LINEN_POLICY:
   showDetails&&!d.windowsOnly&&(!floors||fullScope)&&(['standard','deep'].includes(d.cleanType)||d.beds)?bedPolicyText(d.bedPolicy):'';
- return {title:isInvoice?'Invoice':'Estimate',number:doc.number,businessName:b.businessName||'MG Cleaners',contact:b.contact||'',client:d.client,address:d.address,phone:d.phone,issued:formatDocumentDate(d.visitDate),serviceDate:d.serviceDate?formatDocumentDate(d.serviceDate):'',dueDate:isInvoice&&d.dueDate?formatDocumentDate(d.dueDate):'',frequency:frequencyLabel(d),service:cleaningService(d),rooms,floorWork:showDetails?floorWork:'',scopeLabel:fullScope?'Checklist for full-clean rooms':'Included cleaning services',extras:showDetails?extras:[],bedPolicy:serviceTerms,scope,breakdown,optionalExtras:isInvoice||!options.offerExtras?[]:doc.optionalExtras||[],notes:d.notes||'',payment:isInvoice?(d.paymentNotes||b.paymentNotes||''):'',total:doc.calculation.total,totalLabel:isInvoice?'Total due':'Estimated total'};
+ const monthlyTotal=isInvoice?null:commercialMonthlyTotal(d,doc.calculation.total);
+ return {title:isInvoice?'Invoice':'Estimate',number:doc.number,businessName:b.businessName||'MG Cleaners',contact:b.contact||'',client:d.client,address:d.address,phone:d.phone,issued:formatDocumentDate(d.visitDate),serviceDate:d.serviceDate?formatDocumentDate(d.serviceDate):'',dueDate:isInvoice&&d.dueDate?formatDocumentDate(d.dueDate):'',frequency:frequencyLabel(d),service:cleaningService(d),rooms,floorWork:showDetails?floorWork:'',scopeLabel:fullScope?'Checklist for full-clean rooms':'Included cleaning services',extras:showDetails?extras:[],bedPolicy:serviceTerms,scope,breakdown,optionalExtras:isInvoice||!options.offerExtras?[]:doc.optionalExtras||[],notes:d.notes||'',payment:isInvoice?(d.paymentNotes||b.paymentNotes||''):'',total:doc.calculation.total,totalLabel:isInvoice?'Total due':d.cleanType==='office'&&!d.windowsOnly?'Price per visit':'Estimated total',monthlyTotal,monthlyNote:monthlyTotal===null?'':MONTHLY_ESTIMATE_NOTE};
 }
 function itemizedPrices(calculation) {
  const {lines,discount,minimumAdjustment,rounding}=calculation;
@@ -77,7 +78,8 @@ function itemizedPrices(calculation) {
 export const OPTIONAL_EXTRAS_NOTE='Reply with any of these extras for an updated estimate.';
 export function customerDocumentText(doc){
  const m=customerDocumentModel(doc);
- return [m.businessName.toUpperCase(),m.title.toUpperCase()+' '+m.number,m.contact,'','Prepared for: '+m.client,m.address,m.phone,'Issued: '+m.issued,m.serviceDate?'Cleaning date: '+m.serviceDate:'',m.dueDate?'Due: '+m.dueDate:'',m.frequency,'','SERVICE',m.service,m.rooms.join(' · '),m.floorWork,m.bedPolicy,m.extras.length?'ADDITIONAL REQUESTED WORK\n'+m.extras.map(x=>'• '+x).join('\n'):'','',...m.breakdown,m.totalLabel+': '+money(m.total),'',...m.scope.map(g=>g.title+'\n'+g.items.map(x=>'• '+x).join('\n')),m.optionalExtras.length?'OPTIONAL EXTRAS\n'+OPTIONAL_EXTRAS_NOTE+'\n'+m.optionalExtras.map(x=>'• '+x).join('\n'):'',m.notes?'CLIENT REQUESTS & NOTES\n'+m.notes:'',m.payment?'PAYMENT INSTRUCTIONS\n'+m.payment:'','Thank you for choosing '+m.businessName+'.'].filter(x=>x!==undefined&&x!==null).join('\n');
+ const monthly=m.monthlyTotal===null?[]:['Estimated monthly total: '+money(m.monthlyTotal),m.monthlyNote];
+ return [m.businessName.toUpperCase(),m.title.toUpperCase()+' '+m.number,m.contact,'','Prepared for: '+m.client,m.address,m.phone,'Issued: '+m.issued,m.serviceDate?'Cleaning date: '+m.serviceDate:'',m.dueDate?'Due: '+m.dueDate:'',m.frequency,'','SERVICE',m.service,m.rooms.join(' · '),m.floorWork,m.bedPolicy,m.extras.length?'ADDITIONAL REQUESTED WORK\n'+m.extras.map(x=>'• '+x).join('\n'):'','',...m.breakdown,m.totalLabel+': '+money(m.total),...monthly,'',...m.scope.map(g=>g.title+'\n'+g.items.map(x=>'• '+x).join('\n')),m.optionalExtras.length?'OPTIONAL EXTRAS\n'+OPTIONAL_EXTRAS_NOTE+'\n'+m.optionalExtras.map(x=>'• '+x).join('\n'):'',m.notes?'CLIENT REQUESTS & NOTES\n'+m.notes:'',m.payment?'PAYMENT INSTRUCTIONS\n'+m.payment:'','Thank you for choosing '+m.businessName+'.'].filter(x=>x!==undefined&&x!==null).join('\n');
 }
 export function customerDocumentMarkup(doc,escape,logo='assets/hummingbird.svg'){
  const m=customerDocumentModel(doc),e=escape;
@@ -87,5 +89,6 @@ export function customerDocumentMarkup(doc,escape,logo='assets/hummingbird.svg')
  const service=`<section class="customer-service"><h2>${e(m.service)}</h2>${m.rooms.length?`<p>${e(m.rooms.join(' · '))}</p>`:''}${m.floorWork?`<p>${e(m.floorWork)}</p>`:''}${m.bedPolicy?`<p>${e(m.bedPolicy)}</p>`:''}${m.extras.length?`<h3>Additional requested work</h3><ul>${m.extras.map(x=>`<li>${e(x)}</li>`).join('')}</ul>`:''}</section>`;
  const checklist=m.scope.length?`<section class="document-section customer-scope"><h3>${e(m.scopeLabel)}</h3><div class="document-scope-groups">${m.scope.map(g=>`<div class="document-scope-group"><h4>${e(g.title)}</h4><ul>${g.items.map(x=>`<li>${e(x)}</li>`).join('')}</ul></div>`).join('')}</div></section>`:'';
  const optional=m.optionalExtras.length?section('Optional extras',OPTIONAL_EXTRAS_NOTE+'\n'+m.optionalExtras.join(' · ')):'';
- return `${header}${client}${service}${m.breakdown.length?section('Price breakdown',m.breakdown.join('\n')):''}<div class="invoice-totals"><p class="grand-total"><strong>${m.totalLabel}</strong><strong>${money(m.total)}</strong></p></div>${checklist}${optional}${section('Client requests & notes',m.notes)}${section('Payment instructions',m.payment)}<p class="document-thanks">Thank you for choosing ${e(m.businessName)}.</p>`;
+ const monthly=m.monthlyTotal===null?'':`<p class="grand-total"><strong>Estimated monthly total</strong><strong>${money(m.monthlyTotal)}</strong></p><p class="monthly-total-note">${e(m.monthlyNote)}</p>`;
+ return `${header}${client}${service}${m.breakdown.length?section('Price breakdown',m.breakdown.join('\n')):''}<div class="invoice-totals"><p class="grand-total"><strong>${m.totalLabel}</strong><strong>${money(m.total)}</strong></p>${monthly}</div>${checklist}${optional}${section('Client requests & notes',m.notes)}${section('Payment instructions',m.payment)}<p class="document-thanks">Thank you for choosing ${e(m.businessName)}.</p>`;
 }

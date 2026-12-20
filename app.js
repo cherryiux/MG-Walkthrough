@@ -1,23 +1,23 @@
-import {STORAGE_KEY,FREQUENCIES,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=21';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService} from './catalog.mjs?v=21';
-import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=21';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=21';
-import {initQuoteTools} from './quote-tools.js?v=21';
-import {normalizeOffice} from './clients.mjs?v=21';
-import {initFeatures} from './features.js?v=21';
-import {initWorkspaceUI} from './workspace-ui.js?v=21';
-import {customerDocumentMarkup,customerDocumentText,documentScope} from './customer-documents.mjs?v=21';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=21';
-import {initServiceOptions} from './service-options.js?v=21';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=21';
-import {moveBedChargeToExtras} from './legacy-beds.mjs?v=21';
-import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel} from './quote-rules.mjs?v=21';
-import {initQuoteSettings} from './quote-settings-ui.js?v=21';
-import {initExtraSettings} from './extras-settings-ui.js?v=21';
-import {initFloorScope} from './floor-scope-ui.js?v=21';
-import {initRoomCounterSettings} from './room-counter-settings.js?v=21';
-import {updateRoomDefaultPrices} from './room-options.mjs?v=21';
-import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=21';
+import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=22';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=22';
+import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=22';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=22';
+import {initQuoteTools} from './quote-tools.js?v=22';
+import {normalizeOffice} from './clients.mjs?v=22';
+import {initFeatures} from './features.js?v=22';
+import {initWorkspaceUI} from './workspace-ui.js?v=22';
+import {customerDocumentMarkup,customerDocumentText,documentScope} from './customer-documents.mjs?v=22';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=22';
+import {initServiceOptions} from './service-options.js?v=22';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=22';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=22';
+import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=22';
+import {initQuoteSettings} from './quote-settings-ui.js?v=22';
+import {initExtraSettings} from './extras-settings-ui.js?v=22';
+import {initFloorScope} from './floor-scope-ui.js?v=22';
+import {initRoomCounterSettings} from './room-counter-settings.js?v=22';
+import {updateRoomDefaultPrices} from './room-options.mjs?v=22';
+import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=22';
 let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null,roomCounterSettings=null,totalEditor=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
@@ -53,6 +53,9 @@ catch {storageBlocked=true;initialProblem='Saved business data could not be read
 try {const saved=localStorage.getItem(STORAGE_KEY),source=saved?JSON.parse(saved):null;draft=source?migrate(source):freshWithSettings();if(source&&draft.pricingMode==='auto'&&!draft.clientId&&!draft.documentId){if(!source.roundingMode)draft.roundingMode=office.settings.roundingMode;}}
 catch {storageBlocked=true;initialProblem='Your saved draft could not be read. It has not been overwritten. Export a recovery backup from Saved before restoring data.';draft=fresh();}
 if(!draft.quoteRules)draft.quoteRules=captureQuoteRules(office.settings,true,draft.cleanType);
+if(!draft.estimateDraftId&&!draft.clientId&&!draft.documentId&&draft.pricingMode==='auto'&&isOriginalBusinessChecklist(draft.cleanType,draft.scopeText)){
+  draft.scopeText=office.settings.checklists[draft.cleanType];
+}
 moveBedChargeToExtras(draft,uid);
 let history=[],currentDocument=null,focusSnapshot=null,editedInput=null;
 const message=text=>{$('status').textContent=text;};
@@ -120,6 +123,9 @@ function renderSummary(){
     r.minimumAdjustment?'Before minimum '+money(r.unroundedTotal-r.minimumAdjustment):
     r.rounding?'Before rounding '+money(r.unroundedTotal):'';
   const frequencies=availableFrequencies(draft);
+  const frequencyChoices=frequencyOptions(draft.cleanType);
+  const commercial=draft.cleanType==='office'&&!draft.windowsOnly;
+  const monthly=complete?commercialMonthlyTotal(draft,r.total):null;
   const amount=money(r.total); $('quoteTotal').textContent=amount;$('mobileTotal').textContent=amount;
   for(const button of document.querySelectorAll('[data-action=editTotal]')){button.setAttribute('aria-label','Edit visit total, '+amount);button.disabled=draft.windowsOnly;}
   for(const pencil of document.querySelectorAll('.total-edit-mark'))pencil.hidden=!office.settings.showPriceEditPencils;
@@ -127,17 +133,24 @@ function renderSummary(){
   const line=(name,value,cls='')=>`<p class="quote-line ${cls}"><span>${escape(name)}</span><strong>${escape(value)}</strong></p>`;
   $('quoteLines').innerHTML=line(draft.windowsOnly?'House cleaning base':cleaningService(draft),!draft.windowsOnly&&cents(draft.basePrice)===null?'Set price':money(r.base))+line('Extras · full price',money(r.extras))+(r.percent?line(`Cleaning discount · ${r.percent}%`,'−'+money(r.discount),'savings'):'')+(r.minimumAdjustment?line('Minimum charge increase','+'+money(r.minimumAdjustment)):'')+line('Total per visit',amount,'total');
   $('priceWarning').textContent=showWarning?`Set a price for ${r.missing.join(', ')}. Enter 0 for an included service.`:'';
-  $('frequencyComparison').innerHTML=frequencies.length<2?'':'<h3>COMPARE CLEANING FREQUENCIES</h3>'+frequencies.map(key=>[key,{...FREQUENCIES[key],percent:discountPercent(draft,key)}]).map(([key,f])=>`<div class="comparison-row ${key===draft.frequency?'selected':''}"><span>${f.label}${f.percent?' · −'+f.percent+'%':''}</span><strong>${(showWarning?'From ':'')+money(calculate({...draft,frequency:key}).total)}</strong></div>`).join('');
+  $('frequencyComparison').innerHTML=commercial||frequencies.length<2?'':'<h3>COMPARE CLEANING FREQUENCIES</h3>'+frequencies.map(key=>[key,{...frequencyChoices[key],percent:discountPercent(draft,key)}]).map(([key,f])=>`<div class="comparison-row ${key===draft.frequency?'selected':''}"><span>${f.label}${f.percent?' · −'+f.percent+'%':''}</span><strong>${(showWarning?'From ':'')+money(calculate({...draft,frequency:key}).total)}</strong></div>`).join('');
   if(r.rounding){const row=document.createElement('p');row.className='rounding-line';row.innerHTML='<span>Rounding adjustment</span><strong>'+(r.rounding>0?'+':'−')+money(Math.abs(r.rounding))+'</strong>';$('quoteLines').insertBefore(row,$('quoteLines').lastElementChild);}
+  if(monthly!==null)$('quoteLines').insertAdjacentHTML('beforeend',line('Estimated monthly total',money(monthly))+`<p class="quote-monthly-note">${MONTHLY_ESTIMATE_NOTE}</p>`);
   $('mobileBreakdown').innerHTML=$('quoteLines').innerHTML;
   $('mobilePriceWarning').textContent=$('priceWarning').textContent;
   $('mobileComparison').innerHTML=$('frequencyComparison').innerHTML;
   const shortFrequency={once:'One time',four:'4 weeks',two:'2 weeks',weekly:'Weekly'};
-  $('frequencies').innerHTML=[...new Set([...frequencies,draft.frequency])].map(key=>[key,{...FREQUENCIES[key],percent:discountPercent(draft,key)}]).map(([key,f])=>`<button type="button" class="frequency" data-action="frequency" data-value="${key}" aria-label="${f.label}${f.percent?', '+f.percent+'% off cleaning':''}" aria-pressed="${key===draft.frequency}">${shortFrequency[key]}<strong>${f.percent?'−'+f.percent+'%':'No discount'}</strong></button>`).join('');
+  const selectedFrequencies=[...new Set([...frequencies,draft.frequency])];
+  $('frequencies').innerHTML=commercial?'':selectedFrequencies.map(key=>[key,{...frequencyChoices[key],percent:discountPercent(draft,key)}]).map(([key,f])=>`<button type="button" class="frequency" data-action="frequency" data-value="${key}" aria-label="${f.label}${f.percent?', '+f.percent+'% off cleaning':''}" aria-pressed="${key===draft.frequency}">${shortFrequency[key]}<strong>${f.percent?'−'+f.percent+'%':'No discount'}</strong></button>`).join('');
+  $('officeFrequency').innerHTML=commercial?selectedFrequencies.map(key=>`<option value="${key}">${frequencyChoices[key].label}</option>`).join(''):'';
+  $('officeFrequency').value=draft.frequency;
+  $('officeFrequency').disabled=selectedFrequencies.length<2;
   $('notesBadge').textContent=draft.notes||draft.privateNotes?'Notes saved':'Optional';
   $('undo').disabled=history.length===0;$('recordCount').textContent=office.records.length+office.estimateDrafts.length;featureUI?.renderSummary();quoteUI?.renderSummary();workspaceUI?.renderSummary();quoteSettingsUI?.render(draft,office.settings);
   $('mobilePriceNote').textContent=totalNote;
   $('mobilePriceNote').hidden=!totalNote;
+  $('mobileMonthlyTotal').textContent=monthly===null?'':money(monthly)+' est. / month';
+  $('mobileMonthlyTotal').hidden=monthly===null;
   document.querySelector('.quote-caption').textContent=showWarning?'Current subtotal · some prices or selections still needed':totalNote||'per cleaning visit';
 }
 function render(){
@@ -147,8 +160,10 @@ function render(){
   $('rentalLinenPolicy').hidden=category!=='rental';
   document.querySelector('.rooms-heading label').textContent=category==='commercial'?'Areas to clean':'Rooms to clean';
   $('condition').labels[0].textContent=category==='residential'?'Home condition':'Condition';
-  const showFrequency=category!=='rental';
+  const commercial=category==='commercial'&&!draft.windowsOnly;
+  const showFrequency=category==='residential';
   $('frequencies').hidden=$('frequencies').previousElementSibling.hidden=!showFrequency;
+  $('officeSchedule').hidden=!commercial;
   document.querySelector('.discount-hint').hidden=!showFrequency;
   const shortTypes={standard:'Standard',deep:'Deep',move:'Move in/out',construction:'Post-build'};
   $('cleanTypes').hidden=category!=='residential';
@@ -310,6 +325,12 @@ quoteUI=initQuoteTools({
 });
 workspaceUI=initWorkspaceUI({office:()=>office,draft:()=>draft,escape,showSettings,featureUI,newWalkthrough:startNewWalkthrough,mutate:fn=>commitMutation(fn)});
 document.querySelector('.rooms-heading').insertAdjacentHTML('beforebegin',`<div class="service-category"><label for="serviceCategory">Service</label><select id="serviceCategory">${Object.entries(SERVICE_CATEGORIES).map(([key,{label}])=>`<option value="${key}">${label}</option>`).join('')}</select></div><p id="rentalLinenPolicy" class="hint">${RENTAL_LINEN_POLICY}</p>`);
+$('frequencies').insertAdjacentHTML('afterend','<div id="officeSchedule" class="office-schedule" hidden><label for="officeFrequency">Commercial schedule</label><select id="officeFrequency"></select></div>');
+$('mobilePriceNote').insertAdjacentHTML('afterend','<span id="mobileMonthlyTotal" class="mobile-price-note" hidden></span>');
+$('officeFrequency').addEventListener('change',()=>{
+  const frequency=$('officeFrequency').value;
+  if(availableFrequencies(draft).includes(frequency))commitMutation(()=>draft.frequency=frequency);
+});
 $('serviceCategory').addEventListener('change',()=>{
   switchService($('serviceCategory').value);
   $('serviceCategory').value=categoryFor(draft.cleanType);

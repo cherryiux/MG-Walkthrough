@@ -1,6 +1,6 @@
-import {PRICING_METHODS,VISIBILITY,FREQUENCIES} from './quote-rules.mjs?v=21';
-import {ROOMS} from './pricing.mjs?v=21';
-import {BUSINESS_PRICING,CLEANING_TYPES,SERVICE_CATEGORIES,isResidential} from './service-categories.mjs?v=21';
+import {PRICING_METHODS,VISIBILITY,frequencyOptions} from './quote-rules.mjs?v=22';
+import {ROOMS} from './pricing.mjs?v=22';
+import {BUSINESS_PRICING,CLEANING_TYPES,SERVICE_CATEGORIES,isResidential} from './service-categories.mjs?v=22';
 
 export function initQuoteSettings(ctx) {
   const $ = id => document.getElementById(id);
@@ -77,7 +77,7 @@ export function initQuoteSettings(ctx) {
     $('cleaningSettings').innerHTML=recurringTypes.map(([type,label])=>`<details class="scope"><summary>${label}</summary>
       ${isResidential(type)?`<label class="setting-check"><input type="checkbox" name="enabled-${type}" ${settings.enabledTypes.includes(type)?'checked':''}> Offer this cleaning type</label>`:''}
       <label class="setting-check"><input type="checkbox" name="repeat-${type}" ${rules.recurring[type].enabled?'checked':''}> Offer recurring visits</label>
-      <div class="fields three">${Object.entries(FREQUENCIES).slice(1).map(([key,f])=>`<div><label for="discount-${type}-${key}">${f.label} (%)</label><input type="number" id="discount-${type}-${key}" name="discount-${type}-${key}" min="0" max="100" step="0.01" inputmode="decimal" value="${rules.recurring[type].discounts[key]}"></div>`).join('')}</div></details>`).join('');
+      <div class="fields three">${Object.entries(frequencyOptions(type)).slice(1).map(([key,f])=>`<div><label for="discount-${type}-${key}">${f.label} (%)</label><input type="number" id="discount-${type}-${key}" name="discount-${type}-${key}" min="0" max="100" step="0.01" inputmode="decimal" value="${rules.recurring[type].discounts[key]}"></div>`).join('')}</div></details>`).join('');
   }
   function settingsValues(form) {
     const byType=read=>Object.fromEntries(typeEntries.map(([type])=>[type,read(type)]));
@@ -99,7 +99,7 @@ export function initQuoteSettings(ctx) {
         areaRates:byType(type=>form.get('area-'+type)),
         minimum:form.get('minimum'),
         minimums:byType(type=>form.get('minimum-'+type)),
-        recurring:Object.fromEntries(recurringTypes.map(([type])=>[type,{enabled:form.has('repeat-'+type),discounts:Object.fromEntries(Object.keys(FREQUENCIES).slice(1).map(key=>[key,form.get(`discount-${type}-${key}`)]))}]))
+        recurring:Object.fromEntries(recurringTypes.map(([type])=>[type,{enabled:form.has('repeat-'+type),discounts:Object.fromEntries(Object.keys(frequencyOptions(type)).slice(1).map(key=>[key,form.get(`discount-${type}-${key}`)]))}]))
       }
     };
   }

@@ -18,7 +18,7 @@ export const RENTAL_LINEN_POLICY = 'The host supplies clean sheets and towels at
 const checklist = (summary, groups) => ({
   summary,groups:Object.entries(groups).map(([title,items])=>({title,items}))
 });
-export const BUSINESS_CHECKLISTS = {
+export const ORIGINAL_BUSINESS_CHECKLISTS = {
   office:checklist('Routine cleaning for offices, banks, and similar workplaces during the agreed access window.',{
     'All areas':['Empty trash and recycling into the designated collection point.','Dust accessible surfaces, vacuum carpet, and damp mop hard floors.','Clean agreed high-touch surfaces such as handles and switches.'],
     'Office suites':['Wipe clear desks and shared surfaces. Leave paperwork and equipment in place.'],
@@ -38,6 +38,27 @@ export const BUSINESS_CHECKLISTS = {
   })
 };
 
+const reviewedTasks = {
+ office:{
+  'All areas':['Replace bin liners from client-provided stock as agreed.'],
+  'Separately quoted work':['Full window washing, appliance interiors, carpet extraction, and floor stripping or waxing are outside routine service.']
+ },
+ turnover:{
+  'All areas':['Wipe high-touch surfaces such as handles, light switches, and remotes.','Take condition or completion photos when agreed with the host.'],
+  'Separately quoted work':['Dishwashing, heavy post-stay cleanup, appliance interiors, and purchasing supplies can be quoted separately.']
+ }
+};
+
+export const BUSINESS_CHECKLISTS = Object.fromEntries(Object.entries(ORIGINAL_BUSINESS_CHECKLISTS).map(([type,original])=>{
+ const groups=Object.fromEntries(original.groups.map(({title,items})=>[title,items]));
+ if(type==='office'){
+  groups.Breakrooms=['Clean counters, sinks, tables, and appliance exteriors, including the microwave.'];
+  groups['Reception / lobby']=['Clean entry mats and spot-clean agreed interior entry glass and doors.'];
+ }
+ for(const [title,items] of Object.entries(reviewedTasks[type]))groups[title]=[...(groups[title]||[]),...items];
+ return [type,checklist(original.summary,groups)];
+}));
+
 export const BUSINESS_PRICING = {
   office:{method:'area',hourlyRate:'',areaRate:'0.08',minimum:''},
   turnover:{method:'room',hourlyRate:'',areaRate:'',minimum:'',
@@ -47,15 +68,15 @@ export const BUSINESS_PRICING = {
 export const BUSINESS_MARKET = {
   office:{
     examples:[
-      {price:'$0.07–$0.09 / sq ft per visit',name:'Scrubhub Cleaning',url:'https://scrubhubcleaning.co/blog/office-cleaning-cost-fresno/',detail:'Published per-visit rate. Their example for 1,500 cleanable sq ft cleaned weekly is $105–$135 per visit.'},
-      {price:'$0.14–$0.22 / sq ft per month',name:'Sage Commercial Cleaning',url:'https://sagecommercialcleaning.com/service-areas/fresno/',detail:'Their published Fresno benchmark assumes five visits a week.'}
+      {price:'$0.07–$0.09 / sq ft per visit',name:'Scrubhub Cleaning',url:'https://scrubhubcleaning.co/blog/office-cleaning-cost-fresno/',detail:'Their published range works out to $105–$135 per visit for 1,500 cleanable sq ft, or $910–$1,170 in an average month at twice a week.'},
+      {price:'$0.14–$0.22 / sq ft per month',name:'Sage Commercial Cleaning',url:'https://sagecommercialcleaning.com/service-areas/fresno/',detail:'Monthly benchmark for a five-night program. Compare it with quotes for the same scope and schedule.'}
     ],
-    guidance:'Start with cleanable square footage. Walk the restrooms, breakroom, entrances, and floors, then estimate labor, supplies, travel, and access time. Multiply a weekly visit price by 52 ÷ 12 for an average month. The walkthrough total is per visit.'
+    guidance:'Start with cleanable square footage. Walk the restrooms, breakroom, entrances, and floors, then estimate labor, supplies, travel, and access time. The average month uses price per visit × visits per week × 52 ÷ 12.'
   },
   turnover:{
     examples:[
       {price:'From $85 / studio turnover',name:'Scrubhub Cleaning',url:'https://scrubhubcleaning.co/services/airbnb-cleaning/',detail:'Studio starting price. Larger homes, linen handling, and restocking affect the rate.'},
-      {price:'From $180 / turnover',name:'Modern Maids Cleaning',url:'https://modernmaidscleaning.com/cleaning/fresno',detail:'Advertised starting price for Fresno short-term rental cleaning.'},
+      {price:'From $180 / turnover',name:'Modern Maids Cleaning',url:'https://modernmaidscleaning.com/cleaning/airbnb-vacation-rental-cleaning',detail:'Advertised package includes a linen change, restocking, staging, and completion photos.'},
       {price:'$250 / turnover',name:'Femme Fresh Cleaners',url:'https://book.fieldvibe.com/femme-fresh-cleaners',detail:'Listed package includes linen changes, restocking, and a digital inspection report.'}
     ],
     guidance:'Count bedrooms and baths, confirm how many beds need fresh linens, check the checkout-to-check-in window, and confirm what to restock. Ask the host to keep a spare clean set for each bed. Quote extra time for a heavy reset.'

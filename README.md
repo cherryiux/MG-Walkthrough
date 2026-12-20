@@ -47,7 +47,7 @@ The side menu contains Save estimate draft, New walkthrough, Clients, Saved, Loc
 
 Choose Residential, Commercial, or Rental turnover above the room counters. Confirm a category change on a priced walkthrough to start a separate scope for that client. Undo brings the earlier walkthrough back. Saved drafts, client terms, and issued documents carry their service type.
 
-Commercial uses office areas and office extras. Its editable starting rate is $0.08 per cleanable square foot per visit. Turnover starts with its own room formula and prices one guest changeover at a time. The host supplies clean linens. Washing and drying are outside the turnover scope. Both services use the existing condition factors. Commercial frequencies default to zero discount and can be configured in Cleaning types & recurring visits.
+Commercial uses office areas and office extras. Its editable starting rate is $0.08 per cleanable square foot per visit. Turnover starts with its own room formula and prices one guest changeover at a time. The host supplies clean linens. Washing and drying are outside the turnover scope. Both services use the existing condition factors. Commercial schedules include a single visit, every two or four weeks, and one to seven visits a week. Recurring estimates show the visit price and an average monthly total based on 52 weeks per year. Invoices bill the visit. Commercial discounts start at zero and can be configured in Cleaning types & recurring visits.
 
 Use Settings → Commercial & turnover prices for your own rates and minimums. Use Service checklists to edit reusable scope or What's included? to share the current checklist as a PDF. Compare dated provider examples with Menu → Local prices. Each quote captures the rates in effect when it starts.
 
@@ -136,7 +136,7 @@ Git sends changed files together. There is no need to upload HTML, JavaScript, a
 
 For GitHub Pages, retain the existing live URL and publishing folder where possible. Pages can publish automatically when changes reach its configured publishing branch: https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
 
-When publishing app-file changes, include index.html, app.js, features.js, quote-tools.js, pricing.mjs, estimator.mjs, clients.mjs, catalog.mjs, styles.css, sw.js, manifest.webmanifest, and icon.png together. The v21 service worker caches all app modules, including the settings drawer, checklist editor, supplied service lists, and window bulk-count helper, along with these assets for offline use. Keep the version query strings in index.html, app.js, and sw.js aligned when releasing new code or styles so installed apps fetch the updated assets.
+When publishing app-file changes, include index.html, app.js, features.js, quote-tools.js, pricing.mjs, estimator.mjs, clients.mjs, catalog.mjs, styles.css, sw.js, manifest.webmanifest, and icon.png together. The v22 service worker caches all app modules, including the settings drawer, checklist editor, supplied service lists, and window bulk-count helper, along with these assets for offline use. Keep the version query strings in index.html, app.js, and sw.js aligned when releasing new code or styles so installed apps fetch the updated assets.
 
 ## Local PDF dependencies
 

@@ -3,7 +3,7 @@
 // rounded to $260. Per-room weights and condition factors are our assumptions,
 // not published competitor per-room rates. A reference home is 3 bed / 2 bath,
 // with one kitchen and one living/dining area.
-import {isResidential} from './service-categories.mjs?v=21';
+import {isResidential} from './service-categories.mjs?v=22';
 
 export const DEFAULT_ROOMS={bedrooms:3,bathrooms:2,halfBaths:0,kitchens:1,living:1,dining:0};
 export const FLOOR_TASKS={sweep:'Sweep',mop:'Mop',vacuum:'Vacuum'};
