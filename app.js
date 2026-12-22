@@ -1,23 +1,23 @@
-import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=22';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=22';
-import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=22';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=22';
-import {initQuoteTools} from './quote-tools.js?v=22';
-import {normalizeOffice} from './clients.mjs?v=22';
-import {initFeatures} from './features.js?v=22';
-import {initWorkspaceUI} from './workspace-ui.js?v=22';
-import {customerDocumentMarkup,customerDocumentText,documentScope} from './customer-documents.mjs?v=22';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=22';
-import {initServiceOptions} from './service-options.js?v=22';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=22';
-import {moveBedChargeToExtras} from './legacy-beds.mjs?v=22';
-import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=22';
-import {initQuoteSettings} from './quote-settings-ui.js?v=22';
-import {initExtraSettings} from './extras-settings-ui.js?v=22';
-import {initFloorScope} from './floor-scope-ui.js?v=22';
-import {initRoomCounterSettings} from './room-counter-settings.js?v=22';
-import {updateRoomDefaultPrices} from './room-options.mjs?v=22';
-import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=22';
+import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=23';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist,isPetFee} from './catalog.mjs?v=23';
+import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=23';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=23';
+import {initQuoteTools} from './quote-tools.js?v=23';
+import {normalizeOffice} from './clients.mjs?v=23';
+import {initFeatures} from './features.js?v=23';
+import {initWorkspaceUI} from './workspace-ui.js?v=23';
+import {customerDocumentMarkup,customerDocumentText,customerDocumentModel,documentScope,withoutPetFees} from './customer-documents.mjs?v=23';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=23';
+import {initServiceOptions} from './service-options.js?v=23';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=23';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=23';
+import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=23';
+import {initQuoteSettings} from './quote-settings-ui.js?v=23';
+import {initExtraSettings} from './extras-settings-ui.js?v=23';
+import {initFloorScope} from './floor-scope-ui.js?v=23';
+import {initRoomCounterSettings} from './room-counter-settings.js?v=23';
+import {updateRoomDefaultPrices} from './room-options.mjs?v=23';
+import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=23';
 let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null,roomCounterSettings=null,totalEditor=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
@@ -45,7 +45,7 @@ $('dialogs').innerHTML=`
 <dialog id="priceDetailsDialog" class="wide-dialog"><div class="dialog-heading"><h2>Price details</h2><button type="button" class="close" data-close aria-label="Close price details">×</button></div><div class="dialog-body price-details-body"><div id="mobileBreakdown"></div><p id="mobilePriceWarning" class="hint"></p><div id="mobileComparison"></div><div class="button-row"><button type="button" class="btn" data-action="estimate">Create estimate</button><button type="button" class="btn outline" data-action="invoice">Create invoice</button><button type="button" class="text-button" data-action="walkthrough">Save walkthrough notes</button></div></div></dialog>
 
 <dialog id="recordsDialog" class="wide-dialog"><div class="dialog-heading"><div><p class="eyebrow">ON THIS DEVICE</p><h2>Saved estimates & invoices</h2></div><button type="button" class="close" data-close aria-label="Close saved documents">×</button></div><div class="dialog-body"><p class="hint">Saved documents keep their original prices and business details. Client data is not uploaded to GitHub.</p><label for="recordSearch">Find a document</label><input id="recordSearch" type="search" placeholder="Client name or document number"><div id="recordList"></div><div class="backup-tools"><h3>Keep a copy</h3><p class="hint">A backup includes the walkthrough, named estimate drafts, settings, clients, and saved documents. Store it somewhere private; this file is not encrypted.</p><div class="button-row"><button type="button" class="btn secondary" data-action="backup">Export backup</button><button type="button" class="btn outline" data-action="import">Restore backup</button></div><input id="backupFile" type="file" accept="application/json,.json" hidden></div></div></dialog>
-<dialog id="documentDialog" class="document-dialog"><div class="dialog-heading"><h2 id="documentTitle">Document</h2><button type="button" class="close" data-close aria-label="Close document">×</button></div><div class="document-tools"><button class="btn" type="button" data-action="saveDocumentPdf" data-pdf>Save PDF</button><button class="btn secondary" type="button" data-action="shareDocumentPdf" data-pdf>Share PDF</button><button class="btn outline" type="button" data-action="print">Print</button><button class="btn secondary" type="button" data-action="share">Share text</button><button class="btn outline" type="button" data-action="downloadDocument">Download HTML</button><button class="text-button" type="button" data-action="convert" id="convertButton" hidden>Use for an invoice ↗</button><p class="hint">Save PDF creates a file directly. Share PDF opens supported sharing options. Print opens the system print dialog from this preview.</p><p id="documentStatus" role="status" aria-live="polite"></p></div><article id="documentPreview" class="document-paper"></article></dialog>`;
+<dialog id="documentDialog" class="document-dialog"><div class="dialog-heading"><h2 id="documentTitle">Document</h2><button type="button" class="close" data-close aria-label="Close document">×</button></div><div class="document-tools"><label class="document-format" for="documentFormat">PDF layout<select id="documentFormat"><option value="phone">Phone</option><option value="letter">US Letter</option></select></label><button class="btn" type="button" data-action="saveDocumentPdf" data-pdf>Save PDF</button><button class="btn secondary" type="button" data-action="shareDocumentPdf" data-pdf>Share PDF</button><button class="btn outline" type="button" data-action="print">Print Letter</button><button class="btn secondary" type="button" data-action="share">Share text</button><button class="btn outline" type="button" data-action="downloadDocument">Download HTML</button><button class="text-button" type="button" data-action="convert" id="convertButton" hidden>Use for an invoice ↗</button><p class="hint">Save PDF creates a file directly. Share PDF opens supported sharing options. Print Letter opens the system print dialog.</p><p id="documentStatus" role="status" aria-live="polite"></p></div><article id="documentPreview" class="document-paper"></article></dialog>`;
 
 let storageBlocked=false,initialProblem='',office, draft;
 try { const raw=localStorage.getItem(DATA_KEY); const parsed=raw?JSON.parse(raw):{}; office=normalizeOffice(parsed); }
@@ -219,19 +219,26 @@ $('settingsForm').addEventListener('submit',event=>{
 });
 
 function showRecords(){renderRecords();$('recordsDialog').showModal();}
-function renderRecords(){const query=$('recordSearch').value.trim().toLowerCase(),records=office.records.filter(r=>(r.draft.client+' '+r.number).toLowerCase().includes(query));$('recordList').innerHTML=records.length?records.map(r=>`<div class="record"><button class="record-open" type="button" data-action="openRecord" data-id="${escape(r.id)}"><strong>${escape(r.draft.client)}</strong><small>${r.kind==='invoice'?'Invoice':'Estimate'} · ${escape(r.number)} · ${escape(r.draft.visitDate)}</small></button><strong class="record-amount">${money(r.calculation.total)}</strong><button type="button" class="remove" data-action="deleteRecord" data-id="${escape(r.id)}" aria-label="Delete ${escape(r.number)}">Delete</button></div>`).join(''):'<p class="hint">No documents here yet. Create an estimate or invoice from your walkthrough.</p>';estimateUI?.render();}
+function renderRecords(){const query=$('recordSearch').value.trim().toLowerCase(),records=office.records.filter(r=>(r.draft.client+' '+r.number).toLowerCase().includes(query));$('recordList').innerHTML=records.length?records.map(r=>`<div class="record"><button class="record-open" type="button" data-action="openRecord" data-id="${escape(r.id)}"><strong>${escape(r.draft.client)}</strong><small>${r.kind==='invoice'?'Invoice':'Estimate'} · ${escape(r.number)} · ${escape(r.draft.visitDate)}</small></button><strong class="record-amount">${money(customerDocumentModel(r).total)}</strong><button type="button" class="remove" data-action="deleteRecord" data-id="${escape(r.id)}" aria-label="Delete ${escape(r.number)}">Delete</button></div>`).join(''):'<p class="hint">No documents here yet. Create an estimate or invoice from your walkthrough.</p>';estimateUI?.render();}
 $('recordSearch').addEventListener('input',renderRecords);
 
 function documentMarkup(doc,logo){return customerDocumentMarkup(doc,escape,logo);}
 function documentText(doc){return customerDocumentText(doc);}
-function showDocument(doc){if($('priceDetailsDialog').open)$('priceDetailsDialog').close();currentDocument=doc;$('documentTitle').textContent=(doc.kind==='invoice'?'Invoice':'Estimate')+' · '+doc.number;$('documentPreview').innerHTML=documentMarkup(doc);$('convertButton').hidden=doc.kind!=='estimate';$('documentStatus').textContent='Saved on this device.';if(!$('documentDialog').open)$('documentDialog').showModal();readyPdfButtons($('documentDialog'));}
+const documentFormat=$('documentFormat');
+documentFormat.value=matchMedia('(max-width:720px)').matches?'phone':'letter';
+function updateDocumentFormat(){
+  $('documentPreview').classList.toggle('document-phone',documentFormat.value==='phone');
+  $('documentStatus').textContent='Saved on this device.';
+}
+documentFormat.addEventListener('change',updateDocumentFormat);
+function showDocument(doc){if($('priceDetailsDialog').open)$('priceDetailsDialog').close();currentDocument=doc;$('documentTitle').textContent=(doc.kind==='invoice'?'Invoice':'Estimate')+' · '+doc.number;$('documentPreview').innerHTML=documentMarkup(doc);$('convertButton').hidden=doc.kind!=='estimate';updateDocumentFormat();if(!$('documentDialog').open)$('documentDialog').showModal();readyPdfButtons($('documentDialog'));}
 function saveDocument(kind,optionalExtras=[]){
   try{
     const id=uid(),prefix=kind==='invoice'?'INV':'EST';
     const generated=prefix+'-'+today().replaceAll('-','')+'-'+id.replaceAll('-','').slice(0,8).toUpperCase();
     const number=kind==='invoice'&&draft.invoiceNumber.trim()?draft.invoiceNumber.trim():generated;
     if(office.records.some(r=>r.kind===kind&&r.number===number))throw new Error('That invoice number is already saved. Enter a new number to create another invoice.');
-    const prepared=clone(draft);
+    const prepared=kind==='estimate'?withoutPetFees(draft):draft;
     const doc=makeDocument(prepared,office.settings,kind,number,id),next={...office,records:[doc,...office.records]};
     if(kind==='estimate')doc.optionalExtras=optionalExtras;
     if(!write(DATA_KEY,next))throw new Error('The document could not be saved. Export a backup or free browser storage, then try again.');
@@ -239,8 +246,8 @@ function saveDocument(kind,optionalExtras=[]){
   }catch(error){message(error.message);alert(error.message);if(!draft.client.trim())$('client').focus();else{const input=document.querySelector('#app input:invalid')||(!draft.basePrice?$('basePrice'):null);input?.focus();}}
 }
 function createEstimate(){
-  if(!office.settings.documentOptions.offerExtras||!draft.client.trim()||calculate(draft).missing.length){saveDocument('estimate');return;}
-  const presets=offeredExtraPresets(draft,office.settings,{includeUnselected:true});
+  if(!office.settings.documentOptions.offerExtras||!draft.client.trim()||calculate(withoutPetFees(draft)).missing.length){saveDocument('estimate');return;}
+  const presets=offeredExtraPresets(draft,office.settings,{includeUnselected:true}).filter(preset=>!isPetFee(preset));
   if(!presets.length){saveDocument('estimate');return;}
   const exclusions=office.settings.documentOptions.optionalExtraExclusions;
   $('estimateExtrasChoices').innerHTML=presets.map(preset=>`<label class="setting-check"><input type="checkbox" name="suggestion" value="${escape(preset.name)}" ${exclusions.includes(preset.id)?'':'checked'}> ${escape(preset.name)}</label>`).join('');
@@ -294,10 +301,10 @@ document.addEventListener('click',async event=>{
   else if(action==='openRecord'){const record=office.records.find(x=>x.id===id);if(record){$('recordsDialog').close();showDocument(record);}}
   else if(action==='deleteRecord'){const record=office.records.find(x=>x.id===id);if(record&&confirm(`Delete ${record.number} from this device? Export a backup first if you need a copy.`)){const next={...office,records:office.records.filter(x=>x.id!==id)};if(write(DATA_KEY,next)){office=next;renderRecords();renderSummary();}}}
   else if(action==='print'&&currentDocument){$('documentStatus').textContent=printDocument($('documentPreview'))?'Print opened. Close the print dialog to return to this document.':'Printing is unavailable here. Use Save PDF or Share PDF.';}
-  else if(['saveDocumentPdf','shareDocumentPdf'].includes(action)&&currentDocument){try{const file=documentPdf(currentDocument);if(action==='shareDocumentPdf')await sharePdf(file,$('documentStatus'));else savePdf(file,$('documentStatus'));}catch(error){$('documentStatus').textContent=error.message;readyPdfButtons($('documentDialog'));}}
+  else if(['saveDocumentPdf','shareDocumentPdf'].includes(action)&&currentDocument){try{const file=documentPdf(currentDocument,documentFormat.value);if(action==='shareDocumentPdf')await sharePdf(file,$('documentStatus'));else savePdf(file,$('documentStatus'));}catch(error){$('documentStatus').textContent=error.message;readyPdfButtons($('documentDialog'));}}
   else if(action==='share'&&currentDocument){const text=documentText(currentDocument);try{if(navigator.share)await navigator.share({title:currentDocument.number,text});else{await navigator.clipboard.writeText(text);$('documentStatus').textContent='Copied. Paste into a message to your client.';}}catch(error){if(error.name!=='AbortError'){$('documentStatus').textContent='Sharing is unavailable. A text copy has been downloaded instead.';download(text,currentDocument.number+'.txt','text/plain;charset=utf-8');}}}
-  else if(action==='downloadDocument'&&currentDocument){const doc=currentDocument;const [css,logo]=await Promise.all([fetch(document.querySelector('link[rel=stylesheet]').href).then(r=>r.ok?r.text():'').catch(()=>''),documentLogoData().catch(()=>new URL('assets/hummingbird.svg',location.href).href)]),html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(doc.number)}</title><style>${css}\nbody{background:white}.document-paper{max-width:800px;margin:20px auto}@media print{.document-paper{margin:0;padding:0}}</style></head><body><article class="document-paper">${documentMarkup(doc,logo)}</article></body></html>`;download(html,doc.number.replace(/[^a-z0-9_-]/gi,'_')+'.html','text/html;charset=utf-8');$('documentStatus').textContent='Document downloaded. Open it in a browser to print or save as PDF.';}
-  else if(action==='convert'&&currentDocument){if(confirm('Use this estimate for an invoice? This replaces the current draft; the saved estimate stays unchanged.')){const snapshot=clone(currentDocument.draft);snapshot.invoiceNumber='';snapshot.visitDate=today();commitMutation(()=>draft=snapshot);$('documentDialog').close();message('Estimate loaded. Adjust the cleaning date or prices, then create the invoice.');(matchMedia('(max-width:720px)').matches?$('basePrice'):$('quoteSummary')).scrollIntoView({block:'start',behavior:'smooth'});}}
+  else if(action==='downloadDocument'&&currentDocument){const doc=currentDocument,paperClass=$('documentPreview').className;const [css,logo]=await Promise.all([fetch(document.querySelector('link[rel=stylesheet]').href).then(r=>r.ok?r.text():'').catch(()=>''),documentLogoData().catch(()=>new URL('assets/hummingbird.svg',location.href).href)]),html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(doc.number)}</title><style>${css}\nbody{background:white}.document-paper{width:calc(100% - 24px);max-width:800px;margin:20px auto}.document-paper.document-phone{max-width:420px}@media print{.document-paper{margin:0;padding:0}}</style></head><body><article class="${paperClass}">${documentMarkup(doc,logo)}</article></body></html>`;download(html,doc.number.replace(/[^a-z0-9_-]/gi,'_')+'.html','text/html;charset=utf-8');$('documentStatus').textContent='Document downloaded. Open it in a browser to print or save as PDF.';}
+  else if(action==='convert'&&currentDocument){if(confirm('Use this estimate for an invoice? This replaces the current draft; the saved estimate stays unchanged.')){const snapshot=clone(withoutPetFees(currentDocument.draft));snapshot.invoiceNumber='';snapshot.visitDate=today();commitMutation(()=>draft=snapshot);$('documentDialog').close();message('Estimate loaded. Adjust the cleaning date or prices, then create the invoice.');(matchMedia('(max-width:720px)').matches?$('basePrice'):$('quoteSummary')).scrollIntoView({block:'start',behavior:'smooth'});}}
   else if(action==='backup'){const backup={app:'MG Cleaners',version:1,exportedAt:new Date().toISOString(),draft,office};if(storageBlocked){try{backup.recovery={draft:localStorage.getItem(STORAGE_KEY),office:localStorage.getItem(DATA_KEY)};}catch{}}download(JSON.stringify(backup,null,2),'MG_Cleaners_backup_'+today()+'.json','application/json');message('Backup exported. Keep it somewhere private.');}
   else if(action==='import')$('backupFile').click();
 });

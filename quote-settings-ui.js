@@ -1,6 +1,6 @@
-import {PRICING_METHODS,VISIBILITY,frequencyOptions} from './quote-rules.mjs?v=22';
-import {ROOMS} from './pricing.mjs?v=22';
-import {BUSINESS_PRICING,CLEANING_TYPES,SERVICE_CATEGORIES,isResidential} from './service-categories.mjs?v=22';
+import {PRICING_METHODS,VISIBILITY,frequencyOptions} from './quote-rules.mjs?v=23';
+import {ROOMS} from './pricing.mjs?v=23';
+import {BUSINESS_PRICING,CLEANING_TYPES,SERVICE_CATEGORIES,isResidential} from './service-categories.mjs?v=23';
 
 export function initQuoteSettings(ctx) {
   const $ = id => document.getElementById(id);

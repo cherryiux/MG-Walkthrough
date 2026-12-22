@@ -1,5 +1,5 @@
-import {SERVICE_CHECKLISTS as HOMES} from './service-checklists.mjs?v=22';
-import {BUSINESS_CHECKLISTS,ORIGINAL_BUSINESS_CHECKLISTS,SERVICE_CATEGORIES,categoryFor} from './service-categories.mjs?v=22';
+import {SERVICE_CHECKLISTS as HOMES} from './service-checklists.mjs?v=23';
+import {BUSINESS_CHECKLISTS,ORIGINAL_BUSINESS_CHECKLISTS,SERVICE_CATEGORIES,categoryFor} from './service-categories.mjs?v=23';
 const SERVICE_CHECKLISTS={...HOMES,...BUSINESS_CHECKLISTS};
 export {SERVICE_CHECKLISTS};
 export const EXTRA_PRESETS=[
@@ -26,6 +26,7 @@ export const WINDOW_SERVICES=[
  {id:'windowSills',name:'Sills / seals / tracks'}
 ];
 export const isWindowExtra=extra=>WINDOW_SERVICES.some(service=>service.id===extra.presetId);
+export const isPetFee=({name,presetId})=>['smallPet','largePet'].includes(presetId)||/\bpet\s+(?:fees?|surcharges?|charges?)\b/i.test(name);
 const officeExtras=['baseboards','walls',...WINDOW_SERVICES.map(service=>service.id)];
 export function extraFitsService(preset,type){
  const category=categoryFor(type);

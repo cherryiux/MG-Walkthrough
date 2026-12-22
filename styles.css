@@ -280,6 +280,16 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 .document-brand .invoice-brand {font: 600 24px Georgia,serif; letter-spacing: 1.2px; margin: 0;}
 .invoice-header > :last-child {text-align: right;}
 .document-scope-groups {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 20px;}
+.document-format {flex-basis: 100%; display: flex; align-items: center; gap: 10px; margin: 0 0 4px;}
+.document-format select {width: auto; min-height: 44px;}
+@media screen {
+  .document-paper.document-phone {width: calc(100% - 24px); max-width: 420px; margin-inline: auto; padding: 24px 18px;}
+  .document-phone .invoice-header, .document-phone .bill-to {display: grid; gap: 12px;}
+  .document-phone .invoice-header > :last-child {text-align: left;}
+  .document-phone .invoice-totals {max-width: none;}
+  .document-phone .invoice-totals .grand-total {flex-wrap: wrap; gap: 6px 12px;}
+  .document-phone .document-scope-groups {grid-template-columns: 1fr;}
+}
 .document-thanks {text-align: right; font: 600 17px Georgia,serif; margin: 20px 0 2px; color: var(--leaf);}
 #printDocument {display: none;}
 @media (max-width: 470px) {

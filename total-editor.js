@@ -1,5 +1,5 @@
-import {calculate,cents,money,priceFromTotal} from './pricing.mjs?v=22';
-import {automaticBase} from './estimator.mjs?v=22';
+import {calculate,cents,money,priceFromTotal} from './pricing.mjs?v=23';
+import {automaticBase} from './estimator.mjs?v=23';
 
 export function setMainCleaningPrice(draft,value,automaticAmount){
  draft.basePrice=value;

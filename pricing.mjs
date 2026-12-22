@@ -1,9 +1,9 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=22';
-import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=22';
-import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=22';
-import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,businessPricingSettings,frequencyOptions} from './quote-rules.mjs?v=22';
-import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=22';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=23';
+import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=23';
+import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=23';
+import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,businessPricingSettings,frequencyOptions} from './quote-rules.mjs?v=23';
+import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=23';
 export {CLEANING_TYPES as TYPES,FREQUENCIES};
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 const TYPES = CLEANING_TYPES;
@@ -28,12 +28,18 @@ export function cents(value) {
 export function quantity(value) { const n=Number(value); return Number.isFinite(n)?Math.min(10000,Math.max(0,Math.floor(n))):0; }
 export function normalizeBedPolicy(raw){return {included:raw&&raw.included!==null&&raw.included!==''&&Number.isFinite(Number(raw.included))?Math.min(100,quantity(raw.included)):1,extraPrice:cents(raw?.extraPrice)===null?'':String(raw.extraPrice)};}
 export function bedPolicyText(policy){if(!policy)return '';const {included}=normalizeBedPolicy(policy);return `Up to ${included} bed${included===1?'':'s'} included, with a full change of sheets and duvet if requested. Additional beds are extra.`;}
-export function roomDescriptions(d){return [...Object.entries(ROOMS).filter(([k])=>d.rooms[k]>0).map(([k,name])=>`${k==='living'&&d.combinedLiving?'Living / dining':name}: ${d.rooms[k]}`),...(d.customRooms||[]).filter(r=>r.count>0).map(r=>`${r.name}: ${r.count}`)];}
+export function roomDescriptions(d,{includeCounts=true}={}){
+  const describe=(name,count)=>includeCounts?`${name}: ${count}`:name;
+  return [...Object.entries(ROOMS).filter(([k])=>d.rooms[k]>0).map(([k,name])=>describe(k==='living'&&d.combinedLiving?'Living / dining':name,d.rooms[k])),...(d.customRooms||[]).filter(r=>r.count>0).map(r=>describe(r.name,r.count))];
+}
 export function floorAreas(draft){
   return [...Object.entries(ROOMS),...(draft.customRooms||[]).map(room=>[room.id,room.name])];
 }
-export function floorDescription(draft){
-  const rooms=floorAreas(draft).filter(([id])=>draft.floorRooms?.[id]>0).map(([id,name])=>`${id==='living'&&draft.combinedLiving?'Living / dining':name}: ${draft.floorRooms[id]}`);
+export function floorDescription(draft,{includeCounts=true}={}){
+  const rooms=floorAreas(draft).filter(([id])=>draft.floorRooms?.[id]>0).map(([id,name])=>{
+    const label=id==='living'&&draft.combinedLiving?'Living / dining':name;
+    return includeCounts?`${label}: ${draft.floorRooms[id]}`:label;
+  });
   if(!rooms.length)return '';
   const tasks=(draft.floorTasks||[]).map(task=>FLOOR_TASKS[task]);
   return `Floors only${tasks.length?' · '+tasks.join(', '):''} · ${rooms.join(' · ')}`;

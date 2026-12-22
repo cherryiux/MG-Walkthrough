@@ -1,6 +1,6 @@
-import {TYPES,money,bedPolicyText} from './pricing.mjs?v=22';
-import {parseChecklist} from './catalog.mjs?v=22';
-import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE} from './customer-documents.mjs?v=22';
+import {TYPES,money,bedPolicyText} from './pricing.mjs?v=23';
+import {parseChecklist} from './catalog.mjs?v=23';
+import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE} from './customer-documents.mjs?v=23';
 
 let fonts=null,logoImage=null,wordmark=null,loading=null;
 const pdfUrls=new WeakMap();
@@ -35,12 +35,13 @@ export function readyPdfButtons(root=document){
  const buttons=[...root.querySelectorAll('[data-pdf]')];buttons.forEach(b=>b.disabled=true);
  return preparePdf().then(()=>{buttons.forEach(b=>{b.disabled=false;b.removeAttribute('title');});}).catch(error=>{buttons.forEach(b=>{b.disabled=false;b.title=error.message;});});
 }
-function writer(business,title,number='',compact=false){
+function writer(business,title,number='',{compact=false,format='a4'}={}){
  if(!fonts)throw new Error('PDF preparation is still finishing. Try again in a moment.');
- const doc=new globalThis.jspdf.jsPDF({unit:'mm',format:compact?'letter':'a4',compress:true,putOnlyUsedFonts:true});
+ const phone=format==='phone';
+ const doc=new globalThis.jspdf.jsPDF({unit:'mm',format:phone?[100,200]:format,compress:true,putOnlyUsedFonts:true});
  doc.addFileToVFS('Lato-Regular.ttf',fonts[0]);doc.addFont('Lato-Regular.ttf','Lato','normal');doc.addFileToVFS('Lato-Bold.ttf',fonts[1]);doc.addFont('Lato-Bold.ttf','Lato','bold');
  doc.setProperties({title:title+(number?' '+number:''),author:business.businessName||'MG Cleaners',creator:'MG Cleaners'});
- const height=doc.internal.pageSize.getHeight(),left=compact?15:20,right=doc.internal.pageSize.getWidth()-left,width=right-left;
+ const height=doc.internal.pageSize.getHeight(),left=phone?8:compact?15:20,right=doc.internal.pageSize.getWidth()-left,width=right-left;
  const ink=[16,44,29],muted=[100,114,103],limit=height-(compact?18:24);
  let y=22,activeSection='';
  function style(size=10,bold=false,color=ink){doc.setFont('Lato',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...color);}
@@ -51,7 +52,7 @@ function writer(business,title,number='',compact=false){
   doc.setFont('times','bold');
   if(!continued)doc.addImage(logoImage,'PNG',left,12,14,10.8,'hummingbird');
   const businessName=business.businessName||'MG Cleaners';
-  const name=doc.splitTextToSize(businessName.toUpperCase(),width-(nameLeft-left)-60);
+  const name=doc.splitTextToSize(businessName.toUpperCase(),width-(nameLeft-left)-(phone?0:60));
   const baseline=continued?17:21;
   if(!continued&&businessName.toUpperCase()==='MG CLEANERS'){
    const markHeight=8;
@@ -59,13 +60,15 @@ function writer(business,title,number='',compact=false){
    doc.text(name,nameLeft,baseline,{renderingMode:'invisible'});
   }else doc.text(name,nameLeft,baseline);
   let bottom=baseline+(name.length-1)*(continued?5:7);
-  style(9,true);doc.text(title.toUpperCase(),right,19,{align:'right'});
-  if(number){style(8);const lines=doc.splitTextToSize(number,57);doc.text(lines,right,24,{align:'right'});bottom=Math.max(bottom,24+(lines.length-1)*4);}
+  const titleY=phone?bottom+6:19,metaX=phone?left:right,align=phone?'left':'right';
+  style(9,true);doc.text(title.toUpperCase(),metaX,titleY,{align});
+  bottom=Math.max(bottom,titleY);
+  if(number){style(8);const lines=doc.splitTextToSize(number,phone?width:57);doc.text(lines,metaX,titleY+5,{align});bottom=Math.max(bottom,titleY+5+(lines.length-1)*4);}
   if(!continued&&business.contact){style(9,false,muted);const lines=doc.splitTextToSize(business.contact,width);doc.text(lines,left,bottom+6);bottom+=6+(lines.length-1)*4;}
   doc.setDrawColor(176,140,81);doc.setLineWidth(.35);doc.line(left,bottom+4,right,bottom+4);y=bottom+(compact?10:14);
  }
  function ensure(space,repeat=true){if(y+space>limit){doc.addPage();header(true);if(repeat&&activeSection){style(11,true);const lines=doc.splitTextToSize(activeSection+' (continued)',width);doc.text(lines,left,y);y+=lines.length*5.3+3;}}}
- function paragraph(text,{size=compact?9.5:10,bold=false,color=ink,indent=0,gap=compact?2:3,align='left',serif=false}={}){
+ function paragraph(text,{size=phone?11:compact?9.5:10,bold=false,color=ink,indent=0,gap=compact?2:3,align='left',serif=false}={}){
   if(!text)return;
   const setStyle=()=>{style(size,bold,color);if(serif)doc.setFont('times',bold?'bold':'normal');};
   setStyle();const lines=doc.splitTextToSize(String(text),width-indent),lineHeight=size*(compact?.40:.48);
@@ -74,7 +77,14 @@ function writer(business,title,number='',compact=false){
  }
  function section(title){ensure(compact?12:16,false);activeSection=title;y+=compact?1.5:3;paragraph(title,{size:11,bold:true,gap:compact?2:3});}
  function bullet(text){style(10);const lines=doc.splitTextToSize(String(text),width-5);ensure(Math.min(lines.length*4.6+1,35));for(let i=0;i<lines.length;i++){ensure(4.6);style(10);if(i===0)doc.text('-',left,y);doc.text(lines[i],left+5,y);y+=4.6;}y+=.8;}
- function total(label,amount){const box=compact?13:19;ensure(box+7);y+=2;doc.setFillColor(241,245,238);doc.roundedRect(left,y-3,width,box,2,2,'F');style(11,true);doc.text(label,left+5,y+(compact?5:8));style(16,true);doc.text(money(amount),right-5,y+(compact?5:8),{align:'right'});y+=box+5;}
+ function total(label,amount){
+  const box=phone?22:compact?13:19;
+  ensure(box+7,false);y+=2;
+  doc.setFillColor(241,245,238);doc.roundedRect(left,y-3,width,box,2,2,'F');
+  style(11,true);doc.text(label,left+5,y+(compact||phone?5:8));
+  style(phone?20:16,true);doc.text(money(amount),right-5,y+(phone?14:compact?5:8),{align:'right'});
+  y+=box+5;
+ }
  function checklist(groups,reserve=0){
   const columnGap=7,columnWidth=(width-columnGap)/2;
   const summary=groups.filter(group=>group.title.toLowerCase()==='summary');
@@ -151,8 +161,8 @@ export function checklistPdf({settings,type,title=TYPES[type]||TYPES.standard,te
  for(const group of parseChecklist(text)){if(group.title.toLowerCase()==='summary'){w.paragraph(group.items.join(' '),{size:11,gap:5});continue;}w.section(group.title);group.items.forEach(w.bullet);}
  return w.finish(filename(settings.businessName||'MG_Cleaners')+'_'+filename(title)+'_Checklist.pdf');
 }
-export function documentPdf(document){
- const m=customerDocumentModel(document),compact=document.kind==='estimate',w=writer({businessName:m.businessName,contact:m.contact},m.title,m.number,compact);
+export function documentPdf(document,format='letter'){
+ const m=customerDocumentModel(document),compact=format==='letter'&&document.kind==='estimate',w=writer({businessName:m.businessName,contact:m.contact},m.title,m.number,{compact,format});
  const contact=[m.address,m.phone].filter(Boolean).join(compact?' · ':'\n');
  w.paragraph('PREPARED FOR',{size:8,bold:true,gap:1});w.paragraph(m.client,{size:13,bold:true,gap:1});w.paragraph(contact,{size:9,gap:1.5});
  w.paragraph(['Issued '+m.issued,m.serviceDate?'Cleaning '+m.serviceDate:'',m.dueDate?'Due '+m.dueDate:'',m.frequency].filter(Boolean).join(' · '),{size:9,gap:compact?2:5});
@@ -173,7 +183,7 @@ export function documentPdf(document){
  if(m.notes){w.section('Client requests & notes');w.paragraph(m.notes);}
  if(m.payment){w.section('Payment instructions');w.paragraph(m.payment);}
  w.paragraph('Thank you for choosing '+m.businessName+'.',{size:13,bold:true,serif:true,align:'right',gap:0,color:[37,76,53]});
- return w.finish(filename(m.number)+'.pdf');
+ return w.finish(filename(m.number)+(format==='phone'?'_Phone':'')+'.pdf');
 }
 function pdfLink(file,status){
  const previous=pdfUrls.get(status);if(previous)URL.revokeObjectURL(previous);const lastUrl=URL.createObjectURL(file);pdfUrls.set(status,lastUrl);
@@ -192,6 +202,7 @@ export function printDocument(preview){
  const previewDialog=preview.closest('dialog');
  const sheet=document.createElement('article');
  sheet.id='printDocument';sheet.className=preview.className;sheet.append(...Array.from(preview.childNodes,node=>node.cloneNode(true)));
+ sheet.classList.remove('document-phone');
  document.body.append(sheet);
  document.body.classList.add('printing-document');
  document.title=previewDialog?.querySelector('h2')?.textContent||originalTitle;

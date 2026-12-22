@@ -1,8 +1,8 @@
-import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService} from './pricing.mjs?v=22';
-import {parseChecklist,SERVICE_CHECKLISTS} from './catalog.mjs?v=22';
-import {documentOptions,frequencyLabel,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=22';
-import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=22';
-import {ORIGINAL_BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=22';
+import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService,calculate} from './pricing.mjs?v=23';
+import {parseChecklist,SERVICE_CHECKLISTS,isPetFee,isWindowExtra,WINDOW_SERVICES} from './catalog.mjs?v=23';
+import {documentOptions,frequencyLabel,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=23';
+import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=23';
+import {ORIGINAL_BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=23';
 
 const factoryOptional=SERVICE_CHECKLISTS.standard.groups.find(g=>g.title.startsWith('NOT INCLUDED'));
 const agreedScope=text=>parseChecklist(text).filter(g=>g.title!==factoryOptional.title||g.items.join('\n')!==factoryOptional.items.join('\n'));
@@ -45,31 +45,57 @@ export function documentScope(draft){
 }
 
 export function formatDocumentDate(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return value||'Not set';return new Date(value+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});}
+
+export function withoutPetFees(draft){
+ return {...draft,extras:draft.extras.filter(extra=>!isPetFee(extra)),custom:draft.custom.filter(item=>!isPetFee(item))};
+}
+
+function estimateServiceName(item){
+ if(isWindowExtra(item)||/\bwindows?\b/i.test(item.name)||WINDOW_SERVICES.some(service=>service.name.toLowerCase()===item.name.toLowerCase()))return 'Windows';
+ if(item.presetId==='walls'||/^(?:walls?|wall (?:cleaning|washing)|(?:clean|wash) walls?)$/i.test(item.name.trim()))return 'Walls';
+ return item.name;
+}
+
 export function customerDocumentModel(doc){
- const d=doc.draft,b=doc.business,isInvoice=doc.kind==='invoice';
+ const b=doc.business,isInvoice=doc.kind==='invoice';
+ let d=doc.draft,calculation=doc.calculation;
+ if(!isInvoice){
+  d=withoutPetFees(d);
+  d.extras=d.extras.map(extra=>({...extra,name:estimateServiceName(extra),condition:''}));
+  d.custom=d.custom.map(item=>({...item,name:estimateServiceName(item)}));
+  calculation=calculate(d);
+ }
  const options=documentOptions(b.documentOptions);
  const showDetails=options.visibility!=='total';
- const breakdown=options.visibility==='itemized'?itemizedPrices(doc.calculation):[];
- const extras=(d.extras||[]).filter(x=>x.quantity>0).map(x=>`${x.name}${x.condition?' · '+CONDITIONS[x.condition]:''}${x.quantity>1?' · '+x.quantity:''}`);
- if(quantity(d.counts?.windows))extras.push('Window cleaning · '+d.counts.windows);
- for(const item of d.custom||[])if(quantity(d.counts?.[item.id]))extras.push(item.name+' · '+d.counts[item.id]);
+ const breakdown=options.visibility==='itemized'?itemizedPrices(calculation,isInvoice):[];
+ let extras=(d.extras||[]).filter(x=>x.quantity>0).map(x=>`${x.name}${x.condition?' · '+CONDITIONS[x.condition]:''}${isInvoice&&x.quantity>1?' · '+x.quantity:''}`);
+ if(quantity(d.counts?.windows))extras.push(isInvoice?'Window cleaning · '+d.counts.windows:'Windows');
+ for(const item of d.custom||[])if(quantity(d.counts?.[item.id]))extras.push(isInvoice?item.name+' · '+d.counts[item.id]:item.name);
  const additionalBeds=d.bedPolicy?Math.max(0,quantity(d.beds)-quantity(d.bedPolicy.included)):0;
- if(additionalBeds)extras.push('Additional bed making & linen changes · '+additionalBeds+' bed'+(additionalBeds===1?'':'s'));
+ if(additionalBeds)extras.push('Additional bed making & linen changes'+(isInvoice?' · '+additionalBeds+' bed'+(additionalBeds===1?'':'s'):''));
+ if(!isInvoice)extras=[...new Set(extras)];
  const floors=!d.windowsOnly&&floorRoomCount(d)>0;
  const fullScope=floors&&hasFullRooms(d);
- const floorWork=floors?floorDescription(d):'';
- const rooms=d.windowsOnly||!showDetails?[]:roomDescriptions(d);
+ const floorWork=floors?floorDescription(d,{includeCounts:isInvoice}):'';
+ const rooms=d.windowsOnly||!showDetails?[]:roomDescriptions(d,{includeCounts:isInvoice});
  if(fullScope&&rooms.length)rooms[0]='Full clean · '+rooms[0];
  const scope=d.windowsOnly||!options.includeChecklist?[]:documentScope(d);
  if(!showDetails&&options.includeChecklist&&floorWork)scope.unshift({title:'Agreed floor work',items:[floorWork]});
  const serviceTerms=d.cleanType==='turnover'&&!d.windowsOnly&&(!floors||fullScope)?RENTAL_LINEN_POLICY:
   showDetails&&!d.windowsOnly&&(!floors||fullScope)&&(['standard','deep'].includes(d.cleanType)||d.beds)?bedPolicyText(d.bedPolicy):'';
- const monthlyTotal=isInvoice?null:commercialMonthlyTotal(d,doc.calculation.total);
- return {title:isInvoice?'Invoice':'Estimate',number:doc.number,businessName:b.businessName||'MG Cleaners',contact:b.contact||'',client:d.client,address:d.address,phone:d.phone,issued:formatDocumentDate(d.visitDate),serviceDate:d.serviceDate?formatDocumentDate(d.serviceDate):'',dueDate:isInvoice&&d.dueDate?formatDocumentDate(d.dueDate):'',frequency:frequencyLabel(d),service:cleaningService(d),rooms,floorWork:showDetails?floorWork:'',scopeLabel:fullScope?'Checklist for full-clean rooms':'Included cleaning services',extras:showDetails?extras:[],bedPolicy:serviceTerms,scope,breakdown,optionalExtras:isInvoice||!options.offerExtras?[]:doc.optionalExtras||[],notes:d.notes||'',payment:isInvoice?(d.paymentNotes||b.paymentNotes||''):'',total:doc.calculation.total,totalLabel:isInvoice?'Total due':d.cleanType==='office'&&!d.windowsOnly?'Price per visit':'Estimated total',monthlyTotal,monthlyNote:monthlyTotal===null?'':MONTHLY_ESTIMATE_NOTE};
+ const total=calculation.total;
+ const monthlyTotal=isInvoice?null:commercialMonthlyTotal(d,total);
+ const optionalExtras=isInvoice||!options.offerExtras?[]:[...new Set((doc.optionalExtras||[]).filter(name=>!isPetFee({name})).map(name=>estimateServiceName({name})))].filter(name=>!extras.includes(name));
+ return {title:isInvoice?'Invoice':'Estimate',number:doc.number,businessName:b.businessName||'MG Cleaners',contact:b.contact||'',client:d.client,address:d.address,phone:d.phone,issued:formatDocumentDate(d.visitDate),serviceDate:d.serviceDate?formatDocumentDate(d.serviceDate):'',dueDate:isInvoice&&d.dueDate?formatDocumentDate(d.dueDate):'',frequency:frequencyLabel(d),service:cleaningService(d),rooms,floorWork:showDetails?floorWork:'',scopeLabel:fullScope?'Checklist for full-clean rooms':'Included cleaning services',extras:showDetails?extras:[],bedPolicy:serviceTerms,scope,breakdown,optionalExtras,notes:d.notes||'',payment:isInvoice?(d.paymentNotes||b.paymentNotes||''):'',total,totalLabel:isInvoice?'Total due':d.cleanType==='office'&&!d.windowsOnly?'Price per visit':'Estimated total',monthlyTotal,monthlyNote:monthlyTotal===null?'':MONTHLY_ESTIMATE_NOTE};
 }
-function itemizedPrices(calculation) {
+function itemizedPrices(calculation,includeCounts) {
  const {lines,discount,minimumAdjustment,rounding}=calculation;
- const prices=lines.map(line=>`${line.name}${line.quantity>1?' × '+line.quantity:''} · ${money(line.amount)}`);
+ const grouped=new Map();
+ if(!includeCounts)for(const line of lines){
+  const name=estimateServiceName(line);
+  grouped.set(name,(grouped.get(name)||0)+line.amount);
+ }
+ const prices=includeCounts?lines.map(line=>`${line.name}${line.quantity>1?' × '+line.quantity:''} · ${money(line.amount)}`):[...grouped].map(([name,amount])=>`${name} · ${money(amount)}`);
  if(discount)prices.push('Repeat-visit discount · '+money(-discount));
  if(minimumAdjustment)prices.push('Minimum charge increase · '+money(minimumAdjustment));
  if(rounding)prices.push('Rounding · '+money(rounding));

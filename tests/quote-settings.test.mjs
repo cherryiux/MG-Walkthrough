@@ -78,8 +78,9 @@ test('mixed floor scope uses a separate saved rate and limits the customer check
  syncAutoPrice(reopened,restored.settings);
  assert.equal(reopened.basePrice,'190');
  const model=customerDocumentModel(restored.records[0]);
- assert.deepEqual(model.rooms,['Full clean · Bathrooms: 2']);
- assert.match(model.floorWork,/Floors only · Sweep, Mop.*Bedrooms: 2/);
+ assert.deepEqual(model.rooms,['Full clean · Bathrooms']);
+ assert.match(model.floorWork,/Floors only · Sweep, Mop.*Bedrooms/);
+ assert.doesNotMatch(model.floorWork,/: \d/);
  assert.deepEqual(model.scope.map(group=>group.title),['All full-clean rooms','Bathrooms']);
  assert.equal(model.total,19000);
  assert.doesNotMatch(customerDocumentText(issued),/Make or straighten bed|Wipe stovetop/);
@@ -104,7 +105,8 @@ test('estimate suggestions default out of pet and bed fees, preserve order, and 
  const saved=makeDocument(quote,settings,'estimate','EST-SUGGESTIONS','suggestions');
  saved.optionalExtras=['Large pet fee','Clean blinds'];
  const model=customerDocumentModel(normalizeRecords([saved])[0]);
- assert.deepEqual(model.optionalExtras,saved.optionalExtras);
+ assert.deepEqual(model.optionalExtras,['Clean blinds']);
+ assert.deepEqual(saved.optionalExtras,['Large pet fee','Clean blinds']);
  assert.ok(model.extras.includes('Bed making / linen changes'));
  const explicit=normalizeSettings({documentOptions:{offerExtras:true,optionalExtraExclusions:['oven']}});
  assert.ok(offeredExtras(quote,explicit).includes('Large pet fee'));
