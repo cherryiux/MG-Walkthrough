@@ -1,23 +1,23 @@
-import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=23';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist,isPetFee} from './catalog.mjs?v=23';
-import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=23';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=23';
-import {initQuoteTools} from './quote-tools.js?v=23';
-import {normalizeOffice} from './clients.mjs?v=23';
-import {initFeatures} from './features.js?v=23';
-import {initWorkspaceUI} from './workspace-ui.js?v=23';
-import {customerDocumentMarkup,customerDocumentText,customerDocumentModel,documentScope,withoutPetFees} from './customer-documents.mjs?v=23';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=23';
-import {initServiceOptions} from './service-options.js?v=23';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=23';
-import {moveBedChargeToExtras} from './legacy-beds.mjs?v=23';
-import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=23';
-import {initQuoteSettings} from './quote-settings-ui.js?v=23';
-import {initExtraSettings} from './extras-settings-ui.js?v=23';
-import {initFloorScope} from './floor-scope-ui.js?v=23';
-import {initRoomCounterSettings} from './room-counter-settings.js?v=23';
-import {updateRoomDefaultPrices} from './room-options.mjs?v=23';
-import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=23';
+import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=24';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist,isPetFee} from './catalog.mjs?v=24';
+import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=24';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=24';
+import {initQuoteTools} from './quote-tools.js?v=24';
+import {normalizeOffice} from './clients.mjs?v=24';
+import {initFeatures} from './features.js?v=24';
+import {initWorkspaceUI} from './workspace-ui.js?v=24';
+import {customerDocumentMarkup,customerDocumentText,customerDocumentModel,documentScope,withoutPetFees} from './customer-documents.mjs?v=24';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=24';
+import {initServiceOptions} from './service-options.js?v=24';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=24';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=24';
+import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=24';
+import {initQuoteSettings} from './quote-settings-ui.js?v=24';
+import {initExtraSettings} from './extras-settings-ui.js?v=24';
+import {initFloorScope} from './floor-scope-ui.js?v=24';
+import {initRoomCounterSettings} from './room-counter-settings.js?v=24';
+import {updateRoomDefaultPrices} from './room-options.mjs?v=24';
+import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=24';
 let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null,roomCounterSettings=null,totalEditor=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
@@ -38,7 +38,7 @@ ${section('03','Extras',`<div id="extraPresets" class="extra-shortcuts" aria-lab
 <aside class="quote-column" aria-label="Estimate summary"><section class="quote-card" id="quoteSummary"><p class="eyebrow">YOUR WALKTHROUGH, ADDED UP</p><div class="quote-heading"><h2>At a glance</h2><span id="frequencyBadge" class="quote-pill"></span></div><button type="button" class="quote-total editable-total" data-action="editTotal" aria-label="Edit visit total" aria-haspopup="dialog"><span id="quoteTotal">—</span><span class="total-edit-mark" aria-hidden="true">✎</span></button><p class="quote-caption">per cleaning visit</p><div class="quote-lines" id="quoteLines"></div><p class="quote-warning" id="priceWarning"></p><div id="frequencyComparison" class="comparison"></div><div class="quote-actions"><button class="btn cream" type="button" data-action="estimate">Create estimate <span aria-hidden="true">↗</span></button><button class="btn ghost" type="button" data-action="invoice">Create invoice</button><button class="text-button light" type="button" data-action="walkthrough">Save walkthrough notes</button></div></section><p class="summary-note">Clear pricing. A personal touch.<br>Made for MG Cleaners.</p></aside></div></main>
 <div class="mobile-bar"><div class="mobile-total-button"><button type="button" class="editable-total" data-action="editTotal" aria-label="Edit visit total" aria-haspopup="dialog"><small>TOTAL PER VISIT</small><strong><span id="mobileTotal">—</span><span class="total-edit-mark" aria-hidden="true">✎</span></strong></button><button type="button" class="mobile-price-details" data-action="priceDetails" aria-haspopup="dialog">Price details ›</button></div><div class="mobile-actions"><button type="button" class="btn cream" data-action="estimate">Estimate ↗</button><button type="button" class="btn ghost" data-action="invoice">Invoice</button></div></div>`;
 
-$('app').insertAdjacentHTML('afterend',`<main id="settingsPage" class="settings-page" aria-labelledby="settingsTitle" hidden><form id="settingsForm"><div class="dialog-body"><p class="hint">Defaults are starting points. Every job price is adjustable. Room pricing updates an automatic quote. Fixed client quotes and saved documents keep their agreed prices.</p><h3>Your business</h3><div class="fields"><div><label for="businessName">Business name</label><input id="businessName" name="businessName" required maxlength="200"></div><div><label for="businessContact">Contact details on documents</label><textarea id="businessContact" name="contact" placeholder="Phone, email, business address"></textarea></div><div><label for="defaultPayment">Default payment instructions</label><textarea id="defaultPayment" name="paymentNotes"></textarea></div></div><h3>Optional cleaning starting prices</h3><p class="hint">Leave blank to quote each home after inspecting it.</p><div class="fields two" id="baseSettings"></div><div class="fields two"><div><label for="windowDefault">Price per window</label>${priceInput('name="window" id="windowDefault"','','Quote per job')}</div></div></div><div class="dialog-footer"><button type="submit" class="btn">Save settings</button></div></form></main>`);
+$('app').insertAdjacentHTML('afterend',`<main id="settingsPage" class="settings-page" aria-labelledby="settingsTitle" hidden><form id="settingsForm"><div class="dialog-body"><p class="hint">Defaults are starting points. Every job price is adjustable. Room pricing updates an automatic quote. Fixed client quotes and saved documents keep their agreed prices.</p><h3>Your business</h3><div class="fields"><div><label for="businessName">Business name</label><input id="businessName" name="businessName" required maxlength="200"></div><div><label for="businessContact">Contact details on documents</label><textarea id="businessContact" name="contact" placeholder="Phone, email, business address"></textarea></div><div><label for="defaultPayment">Default payment instructions</label><textarea id="defaultPayment" name="paymentNotes" placeholder="Cash / Check / Zelle"></textarea></div><div class="fields two"><div><label for="venmoHandle">Venmo handle</label><input id="venmoHandle" name="venmoHandle" maxlength="100" placeholder="@username" autocapitalize="none" spellcheck="false"></div><div><label for="cashAppHandle">Cash App handle</label><input id="cashAppHandle" name="cashAppHandle" maxlength="100" placeholder="$cashtag" autocapitalize="none" spellcheck="false"></div></div></div><h3>Optional cleaning starting prices</h3><p class="hint">Leave blank to quote each home after inspecting it.</p><div class="fields two" id="baseSettings"></div><div class="fields two"><div><label for="windowDefault">Price per window</label>${priceInput('name="window" id="windowDefault"','','Quote per job')}</div></div></div><div class="dialog-footer"><button type="submit" class="btn">Save settings</button></div></form></main>`);
 
 $('dialogs').innerHTML=`
 <dialog id="clientDialog" class="wide-dialog"><div class="dialog-heading"><h2>Client details</h2><button type="button" class="close" data-close aria-label="Close client details">×</button></div><div class="dialog-body"><div class="fields"><div class="fields two">${field('visitDate','Estimate date','date')}${field('serviceDate','Cleaning date <span>optional</span>','date')}</div>${field('phone','Phone or email <span>optional</span>','text','Contact details')}${field('address','Service address <span>optional</span>','text','Street address')}</div></div><div class="dialog-footer"><button type="button" class="btn" data-close>Done</button></div></dialog>
@@ -172,7 +172,7 @@ function render(){
 }
 
 function showSettings(section){
-  const s=office.settings, form=$('settingsForm');form.elements.businessName.value=s.businessName;form.elements.contact.value=s.contact;form.elements.paymentNotes.value=s.paymentNotes;form.elements.window.value=s.window;
+  const s=office.settings, form=$('settingsForm');form.elements.businessName.value=s.businessName;form.elements.contact.value=s.contact;form.elements.paymentNotes.value=s.paymentNotes;form.elements.venmoHandle.value=s.venmoHandle;form.elements.cashAppHandle.value=s.cashAppHandle;form.elements.window.value=s.window;
   $('baseSettings').innerHTML=Object.entries(SERVICE_CATEGORIES.residential.types).map(([k,v])=>`<div><label for="default-${k}">${v}</label>${priceInput(`id="default-${k}" name="base-${k}"`,s.basePrices[k],'Quote per job')}</div>`).join('');
   quoteUI.settingsOpened();serviceUI.settingsOpened();quoteSettingsUI.settingsOpened(s);extraSettingsUI.settingsOpened(s);roomCounterSettings.settingsOpened(s);workspaceUI.openSettings(section);
 }
@@ -185,7 +185,7 @@ $('settingsForm').addEventListener('submit',event=>{
     s.documentOptions.optionalExtraExclusions=optionalExtraExclusions;
   }
   catch(error){alert(error.message);return;}
-  for(const k of ['businessName','contact','paymentNotes','window'])s[k]=String(fd.get(k)||'').trim();
+  for(const k of ['businessName','contact','paymentNotes','venmoHandle','cashAppHandle','window'])s[k]=String(fd.get(k)||'').trim();
   for(const k of Object.keys(SERVICE_CATEGORIES.residential.types))s.basePrices[k]=String(fd.get('base-'+k)||'');
   s.roomPricing=quoteUI.settingsValues(fd);s.roundingMode=String(fd.get('roundingMode')||'nearest10');Object.assign(s,serviceUI.settingsValues());
   s.roomCounters=roomCounterSettings.settingsValues();

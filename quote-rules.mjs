@@ -1,5 +1,5 @@
-import {normalizeRoomPricing} from './estimator.mjs?v=23';
-import {BUSINESS_PRICING,CLEANING_TYPES,isResidential} from './service-categories.mjs?v=23';
+import {normalizeRoomPricing} from './estimator.mjs?v=24';
+import {BUSINESS_PRICING,CLEANING_TYPES,isResidential} from './service-categories.mjs?v=24';
 export {CLEANING_TYPES};
 
 export const PRICING_METHODS = {room:'By room', hourly:'Hourly', area:'By square foot'};
@@ -67,6 +67,10 @@ export function documentOptions(raw) {
       ? [...new Set(raw.optionalExtraExclusions.filter(id=>typeof id==='string'&&/^[\w-]{1,86}$/.test(id)))]
       : ['largePet','bedMaking']
   };
+}
+
+export function invoiceOptions(raw) {
+  return {showDetails:raw?.showDetails === true};
 }
 
 export function discountPercent(draft, frequency = draft.frequency) {

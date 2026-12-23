@@ -1,6 +1,6 @@
-import {PRICING_METHODS,VISIBILITY,frequencyOptions} from './quote-rules.mjs?v=23';
-import {ROOMS} from './pricing.mjs?v=23';
-import {BUSINESS_PRICING,CLEANING_TYPES,SERVICE_CATEGORIES,isResidential} from './service-categories.mjs?v=23';
+import {PRICING_METHODS,VISIBILITY,frequencyOptions} from './quote-rules.mjs?v=24';
+import {ROOMS} from './pricing.mjs?v=24';
+import {BUSINESS_PRICING,CLEANING_TYPES,SERVICE_CATEGORIES,isResidential} from './service-categories.mjs?v=24';
 
 export function initQuoteSettings(ctx) {
   const $ = id => document.getElementById(id);
@@ -32,11 +32,19 @@ export function initQuoteSettings(ctx) {
     <label class="setting-check"><input type="checkbox" name="applyBusinessPricing"> Apply these rates to the open commercial or turnover walkthrough</label>
     <div id="businessRateFields"></div>`);
   section('customer').insertAdjacentHTML('beforeend',`
+    <h3>Estimates</h3>
     <label for="docVisibility">Price display</label>
     <select id="docVisibility" name="docVisibility">${choices(VISIBILITY)}</select>
     <label class="setting-check"><input type="checkbox" name="includeChecklist"> Include service checklist</label>
     <label class="setting-check"><input type="checkbox" name="offerExtras"> List optional extras on estimates</label>
     <p class="hint">Customers can reply to request an optional extra. The estimate total covers the work already selected.</p>`);
+  section('invoices').insertAdjacentHTML('beforeend',`
+    <label for="invoiceDisplay">Show on new invoices</label>
+    <select id="invoiceDisplay" name="invoiceDisplay">
+      <option value="summary">Cleaning type and price</option>
+      <option value="details">Cleaning details and price</option>
+    </select>
+    <p class="hint">Cleaning details include rooms, extras, the service checklist and client notes.</p>`);
   $('basePrice').closest('.pricing-fields').insertAdjacentHTML('beforebegin',`
     <div class="quote-method" id="quoteMethodInputs" hidden>
       <div class="fields three" id="unitQuoteFields">
@@ -70,6 +78,7 @@ export function initQuoteSettings(ctx) {
     form.docVisibility.value=settings.documentOptions.visibility;
     form.includeChecklist.checked=settings.documentOptions.includeChecklist;
     form.offerExtras.checked=settings.documentOptions.offerExtras;
+    form.invoiceDisplay.value=settings.invoiceOptions.showDetails?'details':'summary';
     $('unitSettings').innerHTML=typeEntries.map(([type,label])=>`<details class="scope"><summary>${label}</summary><div class="fields two">
       <div><label for="hourly-${type}">Per cleaner / hour</label>${moneyInput('hourly-'+type,rules.hourlyRates[type])}</div>
       <div><label for="area-${type}">Per square foot</label>${ctx.priceInput(`id="area-${type}" name="area-${type}"`,rules.areaRates[type],'Set rate','0.0001')}</div></div></details>`).join('');
@@ -92,6 +101,7 @@ export function initQuoteSettings(ctx) {
       }])),
       professionalMode:form.has('professionalMode'),
       documentOptions:{visibility:form.get('docVisibility'),includeChecklist:form.has('includeChecklist'),offerExtras:form.has('offerExtras')},
+      invoiceOptions:{showDetails:form.get('invoiceDisplay')==='details'},
       quoteDefaults:{
         method:form.get('pricingMethod'),
         floorRoomRate:form.get('floorRoomRate'),

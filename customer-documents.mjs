@@ -1,8 +1,8 @@
-import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService,calculate} from './pricing.mjs?v=23';
-import {parseChecklist,SERVICE_CHECKLISTS,isPetFee,isWindowExtra,WINDOW_SERVICES} from './catalog.mjs?v=23';
-import {documentOptions,frequencyLabel,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=23';
-import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=23';
-import {ORIGINAL_BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=23';
+import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService,calculate} from './pricing.mjs?v=24';
+import {parseChecklist,SERVICE_CHECKLISTS,isPetFee,isWindowExtra,WINDOW_SERVICES} from './catalog.mjs?v=24';
+import {documentOptions,frequencyLabel,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=24';
+import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=24';
+import {ORIGINAL_BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=24';
 
 const factoryOptional=SERVICE_CHECKLISTS.standard.groups.find(g=>g.title.startsWith('NOT INCLUDED'));
 const agreedScope=text=>parseChecklist(text).filter(g=>g.title!==factoryOptional.title||g.items.join('\n')!==factoryOptional.items.join('\n'));
@@ -56,6 +56,39 @@ function estimateServiceName(item){
  return item.name;
 }
 
+const namedPayments=[
+ {name:'Venmo',pattern:/^venmo\b/i,field:'venmoHandle',prefix:'@'},
+ {name:'Cash App',pattern:/^cash\s*app\b/i,field:'cashAppHandle',prefix:'$'}
+];
+const paymentMethod=/^(?:venmo|cash\s*app|cash|checks?|zelle|paypal|apple pay|credit cards?|debit cards?|cards?|ach|bank transfer)\b/i;
+
+function invoicePayment(draft,business){
+ const custom=draft.paymentNotes?.trim(), defaults=business.paymentNotes?.trim();
+ const methods=[],instructions=[];
+ for(const line of (custom||defaults||'').split(/\r?\n/)){
+  const entry=line.trim().replace(/^(?:[-*•]\s+|(?:accepted )?payment methods\s*:\s*)/i,'');
+  const last=methods.at(-1);
+  if(/^[@$]\S+$/.test(entry)&&last&&namedPayments.some(({pattern})=>pattern.test(last)&&!last.replace(pattern,'').replace(/[:\s]+/g,''))){
+   methods[methods.length-1]=last.replace(/[:\s]+$/,'')+' '+entry;
+  }else{
+   const parts=entry.split(/\s+\/\s+/);
+   if(parts.every(part=>paymentMethod.test(part)))methods.push(...parts);
+   else instructions.push(line);
+  }
+ }
+ for(const {name,pattern,field,prefix} of namedPayments){
+  const handle=business[field]?.trim().replace(/^[@$]+/,'');
+  if(!handle)continue;
+  const index=methods.findIndex(method=>pattern.test(method));
+  if(index>=0){
+   if(!methods[index].replace(pattern,'').replace(/[:\s]+/g,''))methods[index]=`${name} ${prefix}${handle}`;
+  }else if((!custom||custom===defaults)&&!instructions.some(line=>pattern.test(line.trim()))){
+   methods.push(`${name} ${prefix}${handle}`);
+  }
+ }
+ return [methods.join(' / '),instructions.join('\n').trim()].filter(Boolean).join('\n');
+}
+
 export function customerDocumentModel(doc){
  const b=doc.business,isInvoice=doc.kind==='invoice';
  let d=doc.draft,calculation=doc.calculation;
@@ -65,7 +98,11 @@ export function customerDocumentModel(doc){
   d.custom=d.custom.map(item=>({...item,name:estimateServiceName(item)}));
   calculation=calculate(d);
  }
- const options=documentOptions(b.documentOptions);
+ const invoiceDisplay=isInvoice?b.invoiceOptions:null;
+ const summaryInvoice=invoiceDisplay&&!invoiceDisplay.showDetails;
+ const options=invoiceDisplay
+  ? {visibility:summaryInvoice?'total':'scope',includeChecklist:!summaryInvoice}
+  : documentOptions(b.documentOptions);
  const showDetails=options.visibility!=='total';
  const breakdown=options.visibility==='itemized'?itemizedPrices(calculation,isInvoice):[];
  let extras=(d.extras||[]).filter(x=>x.quantity>0).map(x=>`${x.name}${x.condition?' · '+CONDITIONS[x.condition]:''}${isInvoice&&x.quantity>1?' · '+x.quantity:''}`);
@@ -81,12 +118,12 @@ export function customerDocumentModel(doc){
  if(fullScope&&rooms.length)rooms[0]='Full clean · '+rooms[0];
  const scope=d.windowsOnly||!options.includeChecklist?[]:documentScope(d);
  if(!showDetails&&options.includeChecklist&&floorWork)scope.unshift({title:'Agreed floor work',items:[floorWork]});
- const serviceTerms=d.cleanType==='turnover'&&!d.windowsOnly&&(!floors||fullScope)?RENTAL_LINEN_POLICY:
+ const serviceTerms=!summaryInvoice&&d.cleanType==='turnover'&&!d.windowsOnly&&(!floors||fullScope)?RENTAL_LINEN_POLICY:
   showDetails&&!d.windowsOnly&&(!floors||fullScope)&&(['standard','deep'].includes(d.cleanType)||d.beds)?bedPolicyText(d.bedPolicy):'';
  const total=calculation.total;
  const monthlyTotal=isInvoice?null:commercialMonthlyTotal(d,total);
  const optionalExtras=isInvoice||!options.offerExtras?[]:[...new Set((doc.optionalExtras||[]).filter(name=>!isPetFee({name})).map(name=>estimateServiceName({name})))].filter(name=>!extras.includes(name));
- return {title:isInvoice?'Invoice':'Estimate',number:doc.number,businessName:b.businessName||'MG Cleaners',contact:b.contact||'',client:d.client,address:d.address,phone:d.phone,issued:formatDocumentDate(d.visitDate),serviceDate:d.serviceDate?formatDocumentDate(d.serviceDate):'',dueDate:isInvoice&&d.dueDate?formatDocumentDate(d.dueDate):'',frequency:frequencyLabel(d),service:cleaningService(d),rooms,floorWork:showDetails?floorWork:'',scopeLabel:fullScope?'Checklist for full-clean rooms':'Included cleaning services',extras:showDetails?extras:[],bedPolicy:serviceTerms,scope,breakdown,optionalExtras,notes:d.notes||'',payment:isInvoice?(d.paymentNotes||b.paymentNotes||''):'',total,totalLabel:isInvoice?'Total due':d.cleanType==='office'&&!d.windowsOnly?'Price per visit':'Estimated total',monthlyTotal,monthlyNote:monthlyTotal===null?'':MONTHLY_ESTIMATE_NOTE};
+ return {title:isInvoice?'Invoice':'Estimate',number:doc.number,businessName:b.businessName||'MG Cleaners',contact:b.contact||'',client:d.client,address:d.address,phone:d.phone,issued:formatDocumentDate(d.visitDate),serviceDate:d.serviceDate?formatDocumentDate(d.serviceDate):'',dueDate:isInvoice&&d.dueDate?formatDocumentDate(d.dueDate):'',frequency:summaryInvoice?'':frequencyLabel(d),service:cleaningService(d),rooms,floorWork:showDetails?floorWork:'',scopeLabel:fullScope?'Checklist for full-clean rooms':'Included cleaning services',extras:showDetails?extras:[],bedPolicy:serviceTerms,scope,breakdown,optionalExtras,notes:summaryInvoice?'':d.notes||'',payment:isInvoice?invoicePayment(d,b):'',total,totalLabel:isInvoice?'Total due':d.cleanType==='office'&&!d.windowsOnly?'Price per visit':'Estimated total',monthlyTotal,monthlyNote:monthlyTotal===null?'':MONTHLY_ESTIMATE_NOTE};
 }
 function itemizedPrices(calculation,includeCounts) {
  const {lines,discount,minimumAdjustment,rounding}=calculation;
@@ -111,7 +148,8 @@ export function customerDocumentMarkup(doc,escape,logo='assets/hummingbird.svg')
  const m=customerDocumentModel(doc),e=escape;
  const section=(title,content)=>content?`<section class="document-section"><h3>${e(title)}</h3><p>${e(content)}</p></section>`:'';
  const header=`<div class="invoice-header"><div><div class="document-brand"><img src="${e(logo)}" width="54" height="42" alt=""><h1 class="invoice-brand">${e(m.businessName.toUpperCase())}</h1></div><div class="invoice-meta">${e(m.contact)}</div></div><div><strong class="invoice-kind">${m.title}</strong><p class="invoice-number">${e(m.number)}</p><div class="invoice-meta">Issued ${e(m.issued)}${m.dueDate?'\nDue '+e(m.dueDate):''}</div></div></div>`;
- const client=`<div class="bill-to"><div><h3>Prepared for</h3><p><strong>${e(m.client)}</strong></p><p>${e(m.address)}</p><p>${e(m.phone)}</p></div><div><h3>The service</h3><p>${e(m.frequency)}</p>${m.serviceDate?`<p>${e(m.serviceDate)}</p>`:''}</div></div>`;
+ const serviceInfo=m.frequency||m.serviceDate?`<div><h3>The service</h3>${m.frequency?`<p>${e(m.frequency)}</p>`:''}${m.serviceDate?`<p>${e(m.serviceDate)}</p>`:''}</div>`:'';
+ const client=`<div class="bill-to"><div><h3>Prepared for</h3><p><strong>${e(m.client)}</strong></p><p>${e(m.address)}</p><p>${e(m.phone)}</p></div>${serviceInfo}</div>`;
  const service=`<section class="customer-service"><h2>${e(m.service)}</h2>${m.rooms.length?`<p>${e(m.rooms.join(' · '))}</p>`:''}${m.floorWork?`<p>${e(m.floorWork)}</p>`:''}${m.bedPolicy?`<p>${e(m.bedPolicy)}</p>`:''}${m.extras.length?`<h3>Additional requested work</h3><ul>${m.extras.map(x=>`<li>${e(x)}</li>`).join('')}</ul>`:''}</section>`;
  const checklist=m.scope.length?`<section class="document-section customer-scope"><h3>${e(m.scopeLabel)}</h3><div class="document-scope-groups">${m.scope.map(g=>`<div class="document-scope-group"><h4>${e(g.title)}</h4><ul>${g.items.map(x=>`<li>${e(x)}</li>`).join('')}</ul></div>`).join('')}</div></section>`:'';
  const optional=m.optionalExtras.length?section('Optional extras',OPTIONAL_EXTRAS_NOTE+'\n'+m.optionalExtras.join(' · ')):'';

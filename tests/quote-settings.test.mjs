@@ -60,8 +60,10 @@ test('document options preserve the exact total and scope chosen at issue time',
  assert.ok(!model.optionalExtras.includes('Inside oven'));
  assert.ok(!model.optionalExtras.includes('Inside fridge'));
  const invoice=makeDocument(quote,{...defaults,documentOptions:{visibility:'itemized'}},'invoice','INV-1','two');
- assert.match(customerDocumentText(invoice),/Inside fridge · \$60\.00/);
- assert.equal(customerDocumentModel(invoice).total,26000);
+ delete invoice.business.invoiceOptions;
+ const [legacyInvoice]=normalizeRecords([invoice]);
+ assert.match(customerDocumentText(legacyInvoice),/Inside fridge · \$60\.00/);
+ assert.equal(customerDocumentModel(legacyInvoice).total,26000);
 });
 
 test('mixed floor scope uses a separate saved rate and limits the customer checklist to the full-clean rooms',()=>{

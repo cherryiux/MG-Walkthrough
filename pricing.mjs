@@ -1,9 +1,9 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=23';
-import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=23';
-import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=23';
-import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,businessPricingSettings,frequencyOptions} from './quote-rules.mjs?v=23';
-import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=23';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=24';
+import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=24';
+import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=24';
+import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,invoiceOptions,businessPricingSettings,frequencyOptions} from './quote-rules.mjs?v=24';
+import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=24';
 export {CLEANING_TYPES as TYPES,FREQUENCIES};
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 const TYPES = CLEANING_TYPES;
@@ -101,6 +101,7 @@ export function defaultSettings() {return {businessName:'MG Cleaners',contact:''
 export function normalizeSettings(raw) {
   const defaults=defaultSettings(), s=raw&&typeof raw==='object'?raw:{};
   for(const k of ['businessName','contact','paymentNotes']) if(typeof s[k]==='string') defaults[k]=s[k];
+  for(const k of ['venmoHandle','cashAppHandle']) defaults[k]=typeof s[k]==='string'?s[k].trim().slice(0,100):'';
   for(const k of Object.keys(TYPES)) {
     defaults.basePrices[k]=cents(s.basePrices?.[k])===null?'':String(s.basePrices[k]);
     const value=s.checklists?.[k];
@@ -127,6 +128,7 @@ export function normalizeSettings(raw) {
   defaults.businessPricing=businessPricingSettings(s.businessPricing);
   defaults.professionalMode=s.professionalMode===true;
   defaults.documentOptions=documentOptions(s.documentOptions);
+  defaults.invoiceOptions=invoiceOptions(s.invoiceOptions);
   defaults.documentOptions.optionalExtraExclusions=[...new Set(replaceDishesIds(defaults.documentOptions.optionalExtraExclusions))];
   for(const k of Object.keys(CONDITIONS)) if(s.fridge && Object.hasOwn(s.fridge,k)) defaults.fridge[k]=cents(s.fridge[k])===null?'':String(s.fridge[k]);
   for(const key of ['ovenConditionPrices','dishesConditionPrices']){
@@ -242,6 +244,8 @@ export function normalizeRecords(raw) {
     if(!record || typeof record.id!=='string' || !record.id || ids.has(record.id) || typeof record.number!=='string' || !['estimate','invoice'].includes(record.kind)) throw new Error('A saved document is invalid or duplicated.');
     ids.add(record.id);
     const doc=makeDocument(record.draft,record.business,record.kind,record.number,record.id);
+    // Invoices issued before separate invoice settings used the captured estimate options.
+    if(doc.kind==='invoice'&&!record.business?.invoiceOptions)delete doc.business.invoiceOptions;
     doc.optionalExtras=doc.kind==='estimate'&&Array.isArray(record.optionalExtras)?record.optionalExtras.filter(name=>typeof name==='string'&&name.trim()).map(name=>name.trim().slice(0,100)):[];
     doc.createdAt=typeof record.createdAt==='string'?record.createdAt:doc.createdAt;
     return doc;

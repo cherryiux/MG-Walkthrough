@@ -66,7 +66,42 @@ test('saved estimates remove pet charges from the price and simplify service lab
   assert.match(output,/\$270\.00/);
   assert.doesNotMatch(output,/Dog fee|Pet surcharge|Small pet fee|Heavy|Interior glass|× [234]|Walls · 3/);
  }
- const invoice=customerDocumentModel(makeDocument(draft,settings,'invoice','INV-1','invoice'));
+ const invoice=customerDocumentModel(makeDocument(draft,{...settings,invoiceOptions:{showDetails:true}},'invoice','INV-1','invoice'));
  assert.equal(invoice.total,29000);
  assert.ok(invoice.extras.includes('Inside fridge · Heavy · 2'));
+});
+
+test('invoice display is captured separately from estimate settings and hides every cleaning detail in summary mode',()=>{
+ const draft={...fresh(),client:'Test',basePrice:'200',rooms:{bedrooms:2},floorRooms:{kitchens:1},floorTasks:['mop'],
+  scopeText:'[Bedrooms]\n• Dust nightstands',notes:'Skip the nursery',extras:[{id:'walls',name:'Walls',quantity:1,price:'25'}],
+  serviceDate:'2026-12-23',dueDate:'2026-12-25'};
+ const settings={documentOptions:{visibility:'itemized'},paymentNotes:'Cash\nVenmo\nCash App',venmoHandle:'@mg-test',cashAppHandle:'mg-test'};
+ const summary=makeDocument(draft,settings,'invoice','INV-1','summary');
+ const detailed=makeDocument(draft,{...settings,documentOptions:{visibility:'total',includeChecklist:false},invoiceOptions:{showDetails:true}},'invoice','INV-2','detail');
+ const [reopenedSummary,reopenedDetail]=normalizeRecords(JSON.parse(JSON.stringify([summary,detailed])));
+ const payment='Cash / Venmo @mg-test / Cash App $mg-test';
+ for(const output of [customerDocumentText(reopenedSummary),customerDocumentMarkup(reopenedSummary,String)]){
+  assert.doesNotMatch(output,/Bedrooms|Kitchen|Walls|Dust nightstands|nursery|Mop|\$25\.00/);
+  assert.match(output,/Standard cleaning/);
+  assert.match(output,/\$225\.00/);
+  assert.ok(output.includes(payment));
+ }
+ const model=customerDocumentModel(reopenedDetail);
+ assert.match(model.rooms.join(' '),/Bedrooms: 2/);
+ assert.match(model.floorWork,/Kitchen.*1/);
+ assert.equal(model.scope[0].items[0],'Dust nightstands');
+ assert.equal(model.notes,'Skip the nursery');
+ assert.equal(model.total,22500);
+ assert.equal(customerDocumentModel(makeDocument(draft,settings,'estimate','EST-1','estimate')).payment,'');
+});
+
+test('invoice payment formatting keeps existing handles and preserves per-invoice payment terms',()=>{
+ const settings={paymentNotes:'Cash\r\nVenmo:\r\n@existing\r\nCash App $existing\r\nPlease include the invoice number.',venmoHandle:'@default',cashAppHandle:'$default'};
+ const draft={...fresh(),client:'Test',basePrice:'200'};
+ const invoice=makeDocument(draft,settings,'invoice','INV-1','invoice');
+ assert.equal(customerDocumentModel(invoice).payment,'Cash / Venmo @existing / Cash App $existing\nPlease include the invoice number.');
+ const override=makeDocument({...draft,paymentNotes:'Check only. Mail it within 10 days.'},settings,'invoice','INV-2','override');
+ assert.equal(customerDocumentModel(override).payment,'Check only. Mail it within 10 days.');
+ const handlesOnly=makeDocument(draft,{venmoHandle:'mg-test',cashAppHandle:'$mg-test'},'invoice','INV-3','handles');
+ assert.equal(customerDocumentModel(handlesOnly).payment,'Venmo @mg-test / Cash App $mg-test');
 });
