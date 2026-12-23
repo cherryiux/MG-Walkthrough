@@ -1,6 +1,6 @@
-import {TYPES,money,bedPolicyText} from './pricing.mjs?v=24';
-import {parseChecklist} from './catalog.mjs?v=24';
-import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE} from './customer-documents.mjs?v=24';
+import {TYPES,money,bedPolicyText} from './pricing.mjs?v=25';
+import {parseChecklist} from './catalog.mjs?v=25';
+import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE} from './customer-documents.mjs?v=25';
 
 let fonts=null,logoImage=null,wordmark=null,loading=null;
 const pdfUrls=new WeakMap();

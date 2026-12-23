@@ -1,6 +1,6 @@
-import {ROOMS,quantity,money,cents} from './pricing.mjs?v=24';
-import {normalizeRoomShortcuts,normalizeRoomPriceChoices,roomChoicePrice,roomNameKey,walkthroughRoomCounters,roomPresetsFor} from './room-options.mjs?v=24';
-import {isResidential} from './service-categories.mjs?v=24';
+import {ROOMS,quantity,money,cents} from './pricing.mjs?v=25';
+import {normalizeRoomShortcuts,normalizeRoomPriceChoices,roomChoicePrice,roomNameKey,walkthroughRoomCounters,roomPresetsFor} from './room-options.mjs?v=25';
+import {isResidential} from './service-categories.mjs?v=25';
 
 export function initServiceOptions(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;

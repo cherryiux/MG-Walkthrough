@@ -1,6 +1,6 @@
-import {CONDITIONS,extraRate,hasConditionRates} from './pricing.mjs?v=24';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,isDishesName} from './catalog.mjs?v=24';
-import {SERVICE_CATEGORIES} from './service-categories.mjs?v=24';
+import {CONDITIONS,extraRate,hasConditionRates} from './pricing.mjs?v=25';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,isDishesName} from './catalog.mjs?v=25';
+import {SERVICE_CATEGORIES} from './service-categories.mjs?v=25';
 
 export function initExtraSettings({escape,priceInput,uid}) {
   const $=id=>document.getElementById(id);
@@ -11,7 +11,7 @@ export function initExtraSettings({escape,priceInput,uid}) {
     <div class="add-row"><input id="newExtraPreset" aria-label="New preset name" maxlength="100" placeholder="e.g. Clean blinds">
     <button type="button" class="btn secondary" id="addExtraPreset">Add preset</button></div>
     <div id="extraOrderList" class="extra-settings-list"></div>`);
-  section('customer').insertAdjacentHTML('beforeend',`
+  $('estimateSettings').insertAdjacentHTML('beforeend',`
     <details class="scope" id="estimatePresetSettings">
       <summary>Default optional extras <span id="estimatePresetCount"></span></summary>
       <p class="hint">Checked extras are selected when you create an estimate. You can change that estimate’s list before saving.</p>

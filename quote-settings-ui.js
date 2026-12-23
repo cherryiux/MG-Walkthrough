@@ -1,6 +1,6 @@
-import {PRICING_METHODS,VISIBILITY,frequencyOptions} from './quote-rules.mjs?v=24';
-import {ROOMS} from './pricing.mjs?v=24';
-import {BUSINESS_PRICING,CLEANING_TYPES,SERVICE_CATEGORIES,isResidential} from './service-categories.mjs?v=24';
+import {PRICING_METHODS,VISIBILITY,frequencyOptions} from './quote-rules.mjs?v=25';
+import {ROOMS} from './pricing.mjs?v=25';
+import {BUSINESS_PRICING,CLEANING_TYPES,SERVICE_CATEGORIES,isResidential} from './service-categories.mjs?v=25';
 
 export function initQuoteSettings(ctx) {
   const $ = id => document.getElementById(id);
@@ -32,19 +32,23 @@ export function initQuoteSettings(ctx) {
     <label class="setting-check"><input type="checkbox" name="applyBusinessPricing"> Apply these rates to the open commercial or turnover walkthrough</label>
     <div id="businessRateFields"></div>`);
   section('customer').insertAdjacentHTML('beforeend',`
-    <h3>Estimates</h3>
-    <label for="docVisibility">Price display</label>
-    <select id="docVisibility" name="docVisibility">${choices(VISIBILITY)}</select>
-    <label class="setting-check"><input type="checkbox" name="includeChecklist"> Include service checklist</label>
-    <label class="setting-check"><input type="checkbox" name="offerExtras"> List optional extras on estimates</label>
-    <p class="hint">Customers can reply to request an optional extra. The estimate total covers the work already selected.</p>`);
-  section('invoices').insertAdjacentHTML('beforeend',`
-    <label for="invoiceDisplay">Show on new invoices</label>
-    <select id="invoiceDisplay" name="invoiceDisplay">
-      <option value="summary">Cleaning type and price</option>
-      <option value="details">Cleaning details and price</option>
-    </select>
-    <p class="hint">Cleaning details include rooms, extras, the service checklist and client notes.</p>`);
+    <section id="estimateSettings" aria-labelledby="estimateSettingsTitle">
+      <h3 id="estimateSettingsTitle">Estimates</h3>
+      <label for="docVisibility">Price display</label>
+      <select id="docVisibility" name="docVisibility">${choices(VISIBILITY)}</select>
+      <label class="setting-check"><input type="checkbox" name="includeChecklist"> Include service checklist</label>
+      <label class="setting-check"><input type="checkbox" name="offerExtras"> List optional extras on estimates</label>
+      <p class="hint">Customers can reply to request an optional extra. The estimate total covers the work already selected.</p>
+    </section>
+    <section class="invoice-settings" aria-labelledby="invoiceSettingsTitle">
+      <h3 id="invoiceSettingsTitle">Invoices</h3>
+      <label for="invoiceDisplay">Show on new invoices</label>
+      <select id="invoiceDisplay" name="invoiceDisplay">
+        <option value="summary">Cleaning type and price</option>
+        <option value="details">Cleaning details and price</option>
+      </select>
+      <p class="hint">Cleaning details include rooms, extras, the service checklist and client notes.</p>
+    </section>`);
   $('basePrice').closest('.pricing-fields').insertAdjacentHTML('beforebegin',`
     <div class="quote-method" id="quoteMethodInputs" hidden>
       <div class="fields three" id="unitQuoteFields">

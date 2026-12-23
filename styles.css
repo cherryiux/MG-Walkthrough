@@ -133,6 +133,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 .settings-nav-group button small {color: var(--muted); margin-top: 4px; line-height: 1.4; font-size: 11px;}
 .settings-section {padding: 22px;}
 .settings-section > h2 {margin: 0 0 18px; font-size: 19px;}
+.invoice-settings {border-top: 1px solid var(--line); margin-top: 24px;}
 #settingsCategories {grid-column: 1; grid-row: 1; justify-self: start; white-space: nowrap;}
 #leaveSettings {grid-column: 3; grid-row: 1; justify-self: end;}
 .settings-page-footer {

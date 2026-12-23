@@ -1,15 +1,15 @@
-import {ROUNDING,calculate,money,roomDescriptions,bedPolicyText,floorDescription,cleaningService} from './pricing.mjs?v=24';
+import {ROUNDING,calculate,money,roomDescriptions,bedPolicyText,floorDescription,cleaningService} from './pricing.mjs?v=25';
 
-import {frequencyLabel} from './quote-rules.mjs?v=24';
-import {documentScope} from './customer-documents.mjs?v=24';
+import {frequencyLabel} from './quote-rules.mjs?v=25';
+import {documentScope} from './customer-documents.mjs?v=25';
 
 export function initWorkspaceUI(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;
- const titles={business:'Business information',methods:'Pricing method & minimum',house:'House cleaning prices',businessRates:'Commercial & turnover prices',cleanings:'Cleaning types & recurring visits',extras:'Window prices',customer:'What your client sees',invoices:'What your client sees on invoices',multipliers:'Service & condition multipliers',order:'Organize extras',rounding:'Total rounding'};
+ const titles={business:'Business information',methods:'Pricing method & minimum',house:'House cleaning prices',businessRates:'Commercial & turnover prices',cleanings:'Cleaning types & recurring visits',extras:'Window prices',customer:'What your client sees',multipliers:'Service & condition multipliers',order:'Organize extras',rounding:'Total rounding'};
  const groups=[
   {title:'Pricing',links:[['methods','Set residential pricing methods and minimums'],['house','Set room rates and choose which counters appear'],['businessRates','Set office and short-term rental rates'],['multipliers','Set service and condition multipliers'],['rounding','Choose how totals round']]},
   {title:'Services',links:[['cleanings','Choose your services and repeat-visit discounts'],['order','Set prices, add presets, and change their order'],['extras','Set rates for the window tally'],['checklists','Edit what each cleaning includes']]},
-  {title:'Client documents',links:[['customer','Choose what appears on estimates'],['invoices','Show the cleaning details or just the cleaning type and price'],['business','Update your contact and payment details']]}
+  {title:'Client documents',links:[['customer','Choose what appears on estimates and invoices'],['business','Update your contact and payment details']]}
  ];
  const pageTitle=document.querySelector('.page-title');pageTitle.remove();
  const nav=document.querySelector('.header-inner nav'),saved=nav.querySelector('[data-action="records"]'),clients=nav.querySelector('[data-action="clients"]');
