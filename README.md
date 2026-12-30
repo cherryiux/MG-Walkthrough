@@ -108,7 +108,7 @@ Use Settings → Commercial & turnover prices for your own rates and minimums. U
 
 ## Data and backups
 
-Client data, pricing settings, and saved documents stay in this browser's local storage. There is no cloud sync, account, analytics, or external app dependency. GitHub hosts the public app files; it does not receive the client records entered into the app. Local storage is not encrypted by the app. Use a device lock and do not share browser profiles containing client data.
+Client data, pricing settings, and saved documents stay in this browser's local storage by default. Optional Google Drive sync uses an owner-configured Google OAuth client and private Apps Script API executable. See [Google synchronization setup](google-sync/SETUP.md). GitHub hosts the public app files and does not receive the client records entered into the app. Local storage is not encrypted by the app. Use a device lock and do not share browser profiles containing client data.
 
 The draft keeps the original mg-cleaners-walkthrough-v1 storage key, preserving existing client details, notes, windows, and custom counts. Settings, saved documents, and client profiles use mg-cleaners-office-v1.
 

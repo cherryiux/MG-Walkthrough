@@ -1,24 +1,25 @@
-import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=30';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist,isPetFee} from './catalog.mjs?v=30';
-import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=30';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=30';
-import {initQuoteTools} from './quote-tools.js?v=30';
-import {normalizeOffice,reserveInvoiceNumber,seedInvoiceNumber,invoiceMonth,previewInvoice,issueInvoice,invoiceSequenceCorrection,updateInvoicePayment,invoiceHistory,invoiceBalance} from './clients.mjs?v=30';
-import {initFeatures} from './features.js?v=30';
-import {initWorkspaceUI} from './workspace-ui.js?v=30';
-import {customerDocumentMarkup,customerDocumentText,customerDocumentModel,documentScope,withoutPetFees,invoiceShareTitle} from './customer-documents.mjs?v=30';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=30';
-import {initServiceOptions} from './service-options.js?v=30';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=30';
-import {moveBedChargeToExtras} from './legacy-beds.mjs?v=30';
-import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=30';
-import {initQuoteSettings} from './quote-settings-ui.js?v=30';
-import {initExtraSettings} from './extras-settings-ui.js?v=30';
-import {initFloorScope} from './floor-scope-ui.js?v=30';
-import {initRoomCounterSettings} from './room-counter-settings.js?v=30';
-import {updateRoomDefaultPrices} from './room-options.mjs?v=30';
-import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=30';
-let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null,roomCounterSettings=null,totalEditor=null;
+import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=31';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist,isPetFee} from './catalog.mjs?v=31';
+import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=31';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=31';
+import {initQuoteTools} from './quote-tools.js?v=31';
+import {normalizeOffice,reserveInvoiceNumber,seedInvoiceNumber,invoiceMonth,previewInvoice,issueInvoice,invoiceSequenceCorrection,updateInvoicePayment,invoiceHistory,invoiceBalance} from './clients.mjs?v=31';
+import {initFeatures} from './features.js?v=31';
+import {initWorkspaceUI} from './workspace-ui.js?v=31';
+import {customerDocumentMarkup,customerDocumentText,customerDocumentModel,documentScope,withoutPetFees,invoiceShareTitle} from './customer-documents.mjs?v=31';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=31';
+import {initServiceOptions} from './service-options.js?v=31';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=31';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=31';
+import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=31';
+import {initQuoteSettings} from './quote-settings-ui.js?v=31';
+import {initExtraSettings} from './extras-settings-ui.js?v=31';
+import {initFloorScope} from './floor-scope-ui.js?v=31';
+import {initRoomCounterSettings} from './room-counter-settings.js?v=31';
+import {updateRoomDefaultPrices} from './room-options.mjs?v=31';
+import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=31';
+import {initGoogleSync} from './google-sync.mjs?v=31';
+let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null,roomCounterSettings=null,totalEditor=null,googleSync=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
 const $=id=>document.getElementById(id);
@@ -60,10 +61,10 @@ if(!draft.estimateDraftId&&!draft.clientId&&!draft.documentId&&draft.pricingMode
   draft.scopeText=office.settings.checklists[draft.cleanType];
 }
 moveBedChargeToExtras(draft,uid);
-let history=[],currentDocument=null,documentIsPreview=false,focusSnapshot=null,editedInput=null;
+let history=[],currentDocument=null,documentIsPreview=false,invoiceIssueInProgress=false,focusSnapshot=null,editedInput=null;
 const message=text=>{$('status').textContent=text;};
 function warn(text){$('storageWarning').hidden=false;$('storageWarning').textContent=text;}
-function write(key,value){if(storageBlocked){warn(initialProblem||'Saving is unavailable. Export a backup before closing.');return false;}try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{warn('Browser storage is unavailable or full. Your latest changes are not saved. Export a backup before closing.');return false;}}
+function write(key,value){if(storageBlocked){warn(initialProblem||'Saving is unavailable. Export a backup before closing.');return false;}try{localStorage.setItem(key,JSON.stringify(value));googleSync?.localChanged();return true;}catch{warn('Browser storage is unavailable or full. Your latest changes are not saved. Export a backup before closing.');return false;}}
 async function withInvoiceOffice(action){
   const run=()=>{
     if(storageBlocked){warn(initialProblem||'Saving is unavailable.');return;}
@@ -336,14 +337,25 @@ function openInvoicePreview(){
   try{showDocument(previewInvoice(office,draft,uid()),{preview:true});}
   catch(error){documentError(error);}
 }
-function confirmInvoiceIssue(preview){
+async function confirmInvoiceIssue(preview){
   if(!documentIsPreview||currentDocument!==preview||!$('documentDialog').open)return;
+  invoiceIssueInProgress=true;
+  $('issueInvoiceButton').disabled=true;
+  $('documentDialog').querySelector('[data-close]').disabled=true;
   try{
-    const result=issueInvoice(office,preview);
-    if(!write(DATA_KEY,result.office))throw new Error('The invoice could not be saved. Export a backup or free browser storage, then try again.');
-    office=result.office;renderSummary();showDocument(result.document);message('Invoice issued and saved.');
+    if(googleSync?.active()){
+      $('documentStatus').textContent='Issuing through the shared Google register…';
+      const document=await googleSync.issue(()=>issueInvoice(office,preview));
+      renderSummary();showDocument(document);$('documentStatus').textContent='Saved and synced to Google Drive.';message('Invoice issued and synced.');
+    }else{
+      const result=issueInvoice(office,preview);
+      if(!write(DATA_KEY,result.office))throw new Error('The invoice could not be saved. Export a backup or free browser storage, then try again.');
+      office=result.office;renderSummary();showDocument(result.document);message('Invoice issued and saved.');
+    }
   }catch(error){$('documentStatus').textContent=error.message;alert(error.message);}
+  finally{invoiceIssueInProgress=false;$('issueInvoiceButton').disabled=false;$('documentDialog').querySelector('[data-close]').disabled=false;}
 }
+$('documentDialog').addEventListener('cancel',event=>{if(invoiceIssueInProgress)event.preventDefault();});
 function saveDocument(kind,optionalExtras=[]){
   try{
     const id=uid();
@@ -429,10 +441,11 @@ $('backupFile').addEventListener('change',async event=>{
     if(file.size>10000000)throw new Error('This backup is too large (10 MB maximum).');
     const data=JSON.parse(await file.text());if(!['MG Cleaners','MG Est','MG Tally'].includes(data.app)||data.version!==1||!data.draft||!data.office||!Array.isArray(data.office.records))throw new Error('Choose an MG Cleaners backup exported by this app.');
     const nextDraft=migrate(data.draft),nextOffice=normalizeOffice(data.office);if(!nextDraft.quoteRules)nextDraft.quoteRules=captureQuoteRules(nextOffice.settings,true,nextDraft.cleanType);moveBedChargeToExtras(nextDraft,uid);
-    if(!confirm(`Replace this device’s draft, settings, and saved documents with this backup (${nextOffice.records.length} documents, ${nextOffice.clients.length} clients)? Export your current backup first if you need it.`))return;
+    if(!confirm(`Replace this device’s draft, settings, and saved documents with this backup (${nextOffice.records.length} documents, ${nextOffice.clients.length} clients)? Export your current backup first if you need it.${googleSync?.active()?' This replacement will also sync to Google and your other connected device.':''}`))return;
+    if(googleSync?.active())for(const [month,sequence] of Object.entries(office.invoiceSequences))nextOffice.invoiceSequences[month]=Math.max(nextOffice.invoiceSequences[month]||0,sequence);
     const oldDraft=localStorage.getItem(STORAGE_KEY),oldOffice=localStorage.getItem(DATA_KEY);
     try{localStorage.setItem(STORAGE_KEY,JSON.stringify(nextDraft));localStorage.setItem(DATA_KEY,JSON.stringify(nextOffice));}catch(error){try{if(oldDraft===null)localStorage.removeItem(STORAGE_KEY);else localStorage.setItem(STORAGE_KEY,oldDraft);if(oldOffice===null)localStorage.removeItem(DATA_KEY);else localStorage.setItem(DATA_KEY,oldOffice);}catch{}throw new Error('Restore could not be saved. Storage may be full. Keep both backup files and try again.');}
-    draft=nextDraft;office=nextOffice;storageBlocked=false;initialProblem='';history=[];$('storageWarning').hidden=true;render();renderRecords();message('Backup restored on this device.');
+    draft=nextDraft;office=nextOffice;storageBlocked=false;initialProblem='';history=[];$('storageWarning').hidden=true;render();renderRecords();googleSync?.localChanged();message('Backup restored on this device.');
   }catch(error){alert('Backup not restored: '+error.message);}finally{event.target.value='';}
 });
 featureUI=initFeatures({
@@ -463,6 +476,25 @@ floorUI=initFloorScope({draft:()=>draft,settings:()=>office.settings,mutate:comm
 roomCounterSettings=initRoomCounterSettings({escape,priceInput,uid});
 totalEditor=initTotalEditor({draft:()=>draft,settings:()=>office.settings,priceInput,mutate:commitMutation});
 estimateUI=initEstimateDraftUI({office:()=>office,draft:()=>draft,escape,uid,persist,message,refresh:render,replaceDraft:value=>commitMutation(()=>draft=value),saveOffice:next=>{if(!write(DATA_KEY,next))return false;office=next;renderSummary();return true;}});
+googleSync=initGoogleSync({
+  getState:()=>clone({draft,office}),
+  canPull:()=>$('settingsPage').hidden&&[...document.querySelectorAll('dialog[open]')].every(dialog=>dialog.id==='googleSyncDialog'),
+  exportBackup:()=>document.querySelector('[data-action=backup]').click(),
+  applyState:state=>{
+    if(storageBlocked)throw new Error('Local storage is blocked. Export a recovery backup before synchronizing.');
+    if(!state?.draft||!Array.isArray(state.office?.records))throw new Error('The Google register is not valid.');
+    const nextDraft=migrate(state.draft),nextOffice=normalizeOffice(state.office);
+    if(!nextDraft.quoteRules)nextDraft.quoteRules=captureQuoteRules(nextOffice.settings,true,nextDraft.cleanType);
+    moveBedChargeToExtras(nextDraft,uid);
+    const oldDraft=localStorage.getItem(STORAGE_KEY),oldOffice=localStorage.getItem(DATA_KEY);
+    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(nextDraft));localStorage.setItem(DATA_KEY,JSON.stringify(nextOffice));}
+    catch(error){
+      try{if(oldDraft===null)localStorage.removeItem(STORAGE_KEY);else localStorage.setItem(STORAGE_KEY,oldDraft);if(oldOffice===null)localStorage.removeItem(DATA_KEY);else localStorage.setItem(DATA_KEY,oldOffice);}catch{}
+      throw new Error('The Google copy could not be saved on this device. Export your backup and free browser storage.');
+    }
+    draft=nextDraft;office=nextOffice;history=[];render();renderRecords();
+  }
+});
 if(initialProblem)warn(initialProblem);
 render();message('Ready · saved on this device.');
 if(history.state?.settings)showSettings();
