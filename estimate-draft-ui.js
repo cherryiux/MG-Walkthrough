@@ -1,5 +1,5 @@
-import {saveEstimateDraft,loadEstimateDraft} from './estimate-drafts.mjs?v=31';
-import {calculate,money} from './pricing.mjs?v=31';
+import {saveEstimateDraft,loadEstimateDraft} from './estimate-drafts.mjs?v=32';
+import {calculate,money} from './pricing.mjs?v=32';
 
 export function initEstimateDraftUI(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;

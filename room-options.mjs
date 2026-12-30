@@ -1,4 +1,4 @@
-import {OFFICE_ROOMS} from './service-categories.mjs?v=31';
+import {OFFICE_ROOMS} from './service-categories.mjs?v=32';
 
 export const DEFAULT_ROOM_SHORTCUTS=['Office','Loft','Den','Extra living'];
 export const DEFAULT_ROOM_PRICE_CHOICES=['20','30'];

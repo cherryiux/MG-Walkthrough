@@ -1,5 +1,5 @@
-import {normalizeRoomPricing} from './estimator.mjs?v=31';
-import {BUSINESS_PRICING,CLEANING_TYPES,isResidential} from './service-categories.mjs?v=31';
+import {normalizeRoomPricing} from './estimator.mjs?v=32';
+import {BUSINESS_PRICING,CLEANING_TYPES,isResidential} from './service-categories.mjs?v=32';
 export {CLEANING_TYPES};
 
 export const PRICING_METHODS = {room:'By room', hourly:'Hourly', area:'By square foot'};
