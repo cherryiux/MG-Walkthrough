@@ -1,6 +1,6 @@
-import {TYPES,money,bedPolicyText} from './pricing.mjs?v=29';
-import {parseChecklist} from './catalog.mjs?v=29';
-import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE,invoiceFileTitle} from './customer-documents.mjs?v=29';
+import {TYPES,money,bedPolicyText} from './pricing.mjs?v=30';
+import {parseChecklist} from './catalog.mjs?v=30';
+import {customerDocumentModel,OPTIONAL_EXTRAS_NOTE,invoiceFileTitle} from './customer-documents.mjs?v=30';
 
 let fonts=null,logoImage=null,wordmark=null,loading=null;
 const pdfUrls=new WeakMap();
@@ -165,7 +165,8 @@ function writer(business,title,number='',{compact=false,format='a4',phoneClosing
   const count=doc.getNumberOfPages(),footer=height-(phoneClosing?12:18);
   for(let page=1;page<=count;page++){
    doc.setPage(page);doc.setDrawColor(225,231,221);doc.line(left,footer,right,footer);
-   style(8,false,muted);doc.text('MG Cleaners · '+title,left,footer+6);doc.text(`${page} / ${count}`,right,footer+6,{align:'right'});
+   style(8,false,muted);doc.text('MG Cleaners · '+title,left,footer+6);
+   if(title!=='Invoice')doc.text(`${page} / ${count}`,right,footer+6,{align:'right'});
   }
   // Draw the closing on the last content page, with space reserved outside the body.
   if(closing.length){style(10,true,[37,76,53]);doc.setFont('times','bold');
@@ -225,8 +226,8 @@ function pdfLink(file,status){
  status.replaceChildren();const text=document.createTextNode('PDF ready. '),open=document.createElement('a');open.href=lastUrl;open.target='_blank';open.rel='noopener';open.textContent='Open PDF';const save=document.createElement('a');save.href=lastUrl;save.download=file.name;save.textContent='Save PDF';status.append(text,open,document.createTextNode(' · '),save);return save;
 }
 export function savePdf(file,status){pdfLink(file,status).click();}
-export async function sharePdf(file,status){
- const data={files:[file]};
+export async function sharePdf(file,status,title=''){
+ const data={files:[file],...(title?{title}:{})};
  if(navigator.share&&navigator.canShare?.(data)){
   try{await navigator.share(data);status.textContent='PDF handed to the share menu.';}catch(error){if(error.name==='AbortError'){status.textContent='Sharing canceled.';return;}savePdf(file,status);status.prepend(document.createTextNode('Sharing is unavailable here. '));}
  }else{savePdf(file,status);status.prepend(document.createTextNode('Attach the saved PDF from Files or Downloads. '));}

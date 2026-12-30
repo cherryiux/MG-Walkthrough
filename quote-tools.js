@@ -1,7 +1,7 @@
-import {WINDOW_SERVICES,isWindowExtra} from './catalog.mjs?v=29';
-import {setWindowCounts,suggestedWindowCount,validateWindowCountTargets,windowCountForService} from './window-services.mjs?v=29';
-import {automaticBase,DEFAULT_ROOMS,normalizeRoomPricing} from './estimator.mjs?v=29';
-import {ROOMS,money,cents,quantity,roomDescriptions} from './pricing.mjs?v=29';
+import {WINDOW_SERVICES,isWindowExtra} from './catalog.mjs?v=30';
+import {setWindowCounts,suggestedWindowCount,validateWindowCountTargets,windowCountForService} from './window-services.mjs?v=30';
+import {automaticBase,DEFAULT_ROOMS,normalizeRoomPricing} from './estimator.mjs?v=30';
+import {ROOMS,money,cents,quantity,roomDescriptions} from './pricing.mjs?v=30';
 
 export function initQuoteTools(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;

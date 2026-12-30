@@ -1,23 +1,23 @@
-import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=29';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist,isPetFee} from './catalog.mjs?v=29';
-import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=29';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=29';
-import {initQuoteTools} from './quote-tools.js?v=29';
-import {normalizeOffice,reserveInvoiceNumber,seedInvoiceNumber,invoiceMonth,previewInvoice,issueInvoice,invoiceSequenceCorrection,updateInvoicePayment,invoiceHistory,invoiceBalance} from './clients.mjs?v=29';
-import {initFeatures} from './features.js?v=29';
-import {initWorkspaceUI} from './workspace-ui.js?v=29';
-import {customerDocumentMarkup,customerDocumentText,customerDocumentModel,documentScope,withoutPetFees} from './customer-documents.mjs?v=29';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=29';
-import {initServiceOptions} from './service-options.js?v=29';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=29';
-import {moveBedChargeToExtras} from './legacy-beds.mjs?v=29';
-import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=29';
-import {initQuoteSettings} from './quote-settings-ui.js?v=29';
-import {initExtraSettings} from './extras-settings-ui.js?v=29';
-import {initFloorScope} from './floor-scope-ui.js?v=29';
-import {initRoomCounterSettings} from './room-counter-settings.js?v=29';
-import {updateRoomDefaultPrices} from './room-options.mjs?v=29';
-import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=29';
+import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=30';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist,isPetFee} from './catalog.mjs?v=30';
+import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=30';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=30';
+import {initQuoteTools} from './quote-tools.js?v=30';
+import {normalizeOffice,reserveInvoiceNumber,seedInvoiceNumber,invoiceMonth,previewInvoice,issueInvoice,invoiceSequenceCorrection,updateInvoicePayment,invoiceHistory,invoiceBalance} from './clients.mjs?v=30';
+import {initFeatures} from './features.js?v=30';
+import {initWorkspaceUI} from './workspace-ui.js?v=30';
+import {customerDocumentMarkup,customerDocumentText,customerDocumentModel,documentScope,withoutPetFees,invoiceShareTitle} from './customer-documents.mjs?v=30';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=30';
+import {initServiceOptions} from './service-options.js?v=30';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=30';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=30';
+import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=30';
+import {initQuoteSettings} from './quote-settings-ui.js?v=30';
+import {initExtraSettings} from './extras-settings-ui.js?v=30';
+import {initFloorScope} from './floor-scope-ui.js?v=30';
+import {initRoomCounterSettings} from './room-counter-settings.js?v=30';
+import {updateRoomDefaultPrices} from './room-options.mjs?v=30';
+import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=30';
 let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null,roomCounterSettings=null,totalEditor=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
@@ -415,7 +415,7 @@ document.addEventListener('click',async event=>{
   else if(action==='openRecord'){const record=office.records.find(x=>x.id===id);if(record){$('recordsDialog').close();showDocument(record);}}
   else if(action==='deleteRecord'){const selected=office.records.find(x=>x.id===id);if(selected&&confirm(`Delete ${selected.number} from this device? Export a backup first if you need a copy.`)){await withInvoiceOffice(()=>{const record=office.records.find(x=>x.id===id);if(!record)return;const next={...office,records:office.records.filter(x=>x.id!==id),invoiceSequences:record.kind==='invoice'?reserveInvoiceNumber(office,record.number):office.invoiceSequences};if(write(DATA_KEY,next)){office=next;renderRecords();renderSummary();}});}}
   else if(action==='print'&&currentDocument&&!documentIsPreview){$('documentStatus').textContent=printDocument($('documentPreview'))?'Print opened. Close the print dialog to return to this document.':'Printing is unavailable here. Use Save PDF or Share PDF.';}
-  else if(['saveDocumentPdf','shareDocumentPdf'].includes(action)&&currentDocument&&!documentIsPreview){try{const file=documentPdf(currentDocument,documentFormat.value);if(action==='shareDocumentPdf')await sharePdf(file,$('documentStatus'));else savePdf(file,$('documentStatus'));}catch(error){$('documentStatus').textContent=error.message;readyPdfButtons($('documentDialog'));}}
+  else if(['saveDocumentPdf','shareDocumentPdf'].includes(action)&&currentDocument&&!documentIsPreview){try{const file=documentPdf(currentDocument,documentFormat.value);if(action==='shareDocumentPdf'){const title=currentDocument.kind==='invoice'?invoiceShareTitle(currentDocument):'';const sharedFile=title?new File([file],title+'.pdf',{type:file.type}):file;await sharePdf(sharedFile,$('documentStatus'),title);}else savePdf(file,$('documentStatus'));}catch(error){$('documentStatus').textContent=error.message;readyPdfButtons($('documentDialog'));}}
   else if(action==='share'&&currentDocument&&!documentIsPreview){const text=documentText(currentDocument);try{if(navigator.share)await navigator.share({title:currentDocument.number,text});else{await navigator.clipboard.writeText(text);$('documentStatus').textContent='Copied. Paste into a message to your client.';}}catch(error){if(error.name!=='AbortError'){$('documentStatus').textContent='Sharing is unavailable. A text copy has been downloaded instead.';download(text,currentDocument.number+'.txt','text/plain;charset=utf-8');}}}
   else if(action==='downloadDocument'&&currentDocument&&!documentIsPreview){const doc=currentDocument,paperClass=$('documentPreview').className;const [css,logo]=await Promise.all([fetch(document.querySelector('link[rel=stylesheet]').href).then(r=>r.ok?r.text():'').catch(()=>''),documentLogoData().catch(()=>new URL('assets/hummingbird.svg',location.href).href)]),html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(doc.number)}</title><style>${css}\nbody{background:white}.document-paper{width:calc(100% - 24px);max-width:800px;margin:20px auto}.document-paper.document-phone{max-width:420px}@media print{.document-paper{margin:0;padding:0}}</style></head><body><article class="${paperClass}">${documentMarkup(doc,logo)}</article></body></html>`;download(html,doc.number.replace(/[^a-z0-9_-]/gi,'_')+'.html','text/html;charset=utf-8');$('documentStatus').textContent='Document downloaded. Open it in a browser to print or save as PDF.';}
   else if(action==='convert'&&currentDocument){if(confirm('Use this estimate for an invoice? This replaces the current draft; the saved estimate stays unchanged.')){const snapshot=clone(withoutPetFees(currentDocument.draft));snapshot.invoiceNumber='';snapshot.visitDate=today();commitMutation(()=>draft=snapshot);$('documentDialog').close();message('Estimate loaded. Adjust the cleaning date or prices, then create the invoice.');(matchMedia('(max-width:720px)').matches?$('basePrice'):$('quoteSummary')).scrollIntoView({block:'start',behavior:'smooth'});}}

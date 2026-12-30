@@ -1,9 +1,9 @@
-import {TYPES,bedPolicyText,floorDescription,cleaningService} from './pricing.mjs?v=29';
-import {parseChecklist,checklistText,defaultChecklistText} from './catalog.mjs?v=29';
-import {checklistPdf,readyPdfButtons,savePdf,sharePdf} from './pdf-export.js?v=29';
-import {documentScope} from './customer-documents.mjs?v=29';
-import {hasFullRooms} from './estimator.mjs?v=29';
-import {categoryFor,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=29';
+import {TYPES,bedPolicyText,floorDescription,cleaningService} from './pricing.mjs?v=30';
+import {parseChecklist,checklistText,defaultChecklistText} from './catalog.mjs?v=30';
+import {checklistPdf,readyPdfButtons,savePdf,sharePdf} from './pdf-export.js?v=30';
+import {documentScope} from './customer-documents.mjs?v=30';
+import {hasFullRooms} from './estimator.mjs?v=30';
+import {categoryFor,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=30';
 
 export function initChecklistEditor(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape,dialog=$('includedDialog');

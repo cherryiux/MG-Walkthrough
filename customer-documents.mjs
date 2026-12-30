@@ -1,8 +1,8 @@
-import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService,calculate,documentIssueDate,validDocumentDate} from './pricing.mjs?v=29';
-import {parseChecklist,SERVICE_CHECKLISTS,isPetFee,isWindowExtra,WINDOW_SERVICES} from './catalog.mjs?v=29';
-import {documentOptions,invoiceOptions,frequencyLabel,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=29';
-import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=29';
-import {ORIGINAL_BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=29';
+import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService,calculate,documentIssueDate,validDocumentDate} from './pricing.mjs?v=30';
+import {parseChecklist,SERVICE_CHECKLISTS,isPetFee,isWindowExtra,WINDOW_SERVICES} from './catalog.mjs?v=30';
+import {documentOptions,invoiceOptions,frequencyLabel,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=30';
+import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=30';
+import {ORIGINAL_BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=30';
 
 const factoryOptional=SERVICE_CHECKLISTS.standard.groups.find(g=>g.title.startsWith('NOT INCLUDED'));
 const agreedScope=text=>parseChecklist(text).filter(g=>g.title!==factoryOptional.title||g.items.join('\n')!==factoryOptional.items.join('\n'));
@@ -142,6 +142,9 @@ export function invoiceFileTitle(doc){
  const date=validDocumentDate(doc.draft.serviceDate)?doc.draft.serviceDate:documentIssueDate(doc.draft.visitDate,doc.createdAt);
  const [year,month,day]=date.split('-');
  return 'MG Cleaners Invoice '+month+'_'+day+'_'+year+' - '+String(doc.number).replace(/[^a-z0-9_-]+/gi,'_');
+}
+export function invoiceShareTitle(doc){
+ return invoiceFileTitle(doc).split(' - ')[0];
 }
 export const OPTIONAL_EXTRAS_NOTE='Reply with any of these extras for an updated estimate.';
 export function customerDocumentText(doc){
