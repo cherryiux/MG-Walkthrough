@@ -1,23 +1,23 @@
-import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=25';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist,isPetFee} from './catalog.mjs?v=25';
-import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=25';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=25';
-import {initQuoteTools} from './quote-tools.js?v=25';
-import {normalizeOffice} from './clients.mjs?v=25';
-import {initFeatures} from './features.js?v=25';
-import {initWorkspaceUI} from './workspace-ui.js?v=25';
-import {customerDocumentMarkup,customerDocumentText,customerDocumentModel,documentScope,withoutPetFees} from './customer-documents.mjs?v=25';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=25';
-import {initServiceOptions} from './service-options.js?v=25';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=25';
-import {moveBedChargeToExtras} from './legacy-beds.mjs?v=25';
-import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=25';
-import {initQuoteSettings} from './quote-settings-ui.js?v=25';
-import {initExtraSettings} from './extras-settings-ui.js?v=25';
-import {initFloorScope} from './floor-scope-ui.js?v=25';
-import {initRoomCounterSettings} from './room-counter-settings.js?v=25';
-import {updateRoomDefaultPrices} from './room-options.mjs?v=25';
-import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=25';
+import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=26';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist,isPetFee} from './catalog.mjs?v=26';
+import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=26';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=26';
+import {initQuoteTools} from './quote-tools.js?v=26';
+import {normalizeOffice} from './clients.mjs?v=26';
+import {initFeatures} from './features.js?v=26';
+import {initWorkspaceUI} from './workspace-ui.js?v=26';
+import {customerDocumentMarkup,customerDocumentText,customerDocumentModel,documentScope,withoutPetFees} from './customer-documents.mjs?v=26';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=26';
+import {initServiceOptions} from './service-options.js?v=26';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=26';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=26';
+import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=26';
+import {initQuoteSettings} from './quote-settings-ui.js?v=26';
+import {initExtraSettings} from './extras-settings-ui.js?v=26';
+import {initFloorScope} from './floor-scope-ui.js?v=26';
+import {initRoomCounterSettings} from './room-counter-settings.js?v=26';
+import {updateRoomDefaultPrices} from './room-options.mjs?v=26';
+import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=26';
 let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null,roomCounterSettings=null,totalEditor=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
@@ -41,7 +41,7 @@ ${section('03','Extras',`<div id="extraPresets" class="extra-shortcuts" aria-lab
 $('app').insertAdjacentHTML('afterend',`<main id="settingsPage" class="settings-page" aria-labelledby="settingsTitle" hidden><form id="settingsForm"><div class="dialog-body"><p class="hint">Defaults are starting points. Every job price is adjustable. Room pricing updates an automatic quote. Fixed client quotes and saved documents keep their agreed prices.</p><h3>Your business</h3><div class="fields"><div><label for="businessName">Business name</label><input id="businessName" name="businessName" required maxlength="200"></div><div><label for="businessContact">Contact details on documents</label><textarea id="businessContact" name="contact" placeholder="Phone, email, business address"></textarea></div><div><label for="defaultPayment">Default payment instructions</label><textarea id="defaultPayment" name="paymentNotes" placeholder="Cash / Check / Zelle"></textarea></div><div class="fields two"><div><label for="venmoHandle">Venmo handle</label><input id="venmoHandle" name="venmoHandle" maxlength="100" placeholder="@username" autocapitalize="none" spellcheck="false"></div><div><label for="cashAppHandle">Cash App handle</label><input id="cashAppHandle" name="cashAppHandle" maxlength="100" placeholder="$cashtag" autocapitalize="none" spellcheck="false"></div></div></div><h3>Optional cleaning starting prices</h3><p class="hint">Leave blank to quote each home after inspecting it.</p><div class="fields two" id="baseSettings"></div><div class="fields two"><div><label for="windowDefault">Price per window</label>${priceInput('name="window" id="windowDefault"','','Quote per job')}</div></div></div><div class="dialog-footer"><button type="submit" class="btn">Save settings</button></div></form></main>`);
 
 $('dialogs').innerHTML=`
-<dialog id="clientDialog" class="wide-dialog"><div class="dialog-heading"><h2>Client details</h2><button type="button" class="close" data-close aria-label="Close client details">×</button></div><div class="dialog-body"><div class="fields"><div class="fields two">${field('visitDate','Estimate date','date')}${field('serviceDate','Cleaning date <span>optional</span>','date')}</div>${field('phone','Phone or email <span>optional</span>','text','Contact details')}${field('address','Service address <span>optional</span>','text','Street address')}</div></div><div class="dialog-footer"><button type="button" class="btn" data-close>Done</button></div></dialog>
+<dialog id="clientDialog" class="wide-dialog"><div class="dialog-heading"><h2>Client details</h2><button type="button" class="close" data-close aria-label="Close client details">×</button></div><div class="dialog-body"><div class="fields"><div class="fields two">${field('visitDate','Document date','date')}${field('serviceDate','Cleaning date <span>optional</span>','date')}</div>${field('phone','Phone or email <span>optional</span>','text','Contact details')}${field('address','Service address <span>optional</span>','text','Street address')}</div></div><div class="dialog-footer"><button type="button" class="btn" data-close>Done</button></div></dialog>
 <dialog id="priceDetailsDialog" class="wide-dialog"><div class="dialog-heading"><h2>Price details</h2><button type="button" class="close" data-close aria-label="Close price details">×</button></div><div class="dialog-body price-details-body"><div id="mobileBreakdown"></div><p id="mobilePriceWarning" class="hint"></p><div id="mobileComparison"></div><div class="button-row"><button type="button" class="btn" data-action="estimate">Create estimate</button><button type="button" class="btn outline" data-action="invoice">Create invoice</button><button type="button" class="text-button" data-action="walkthrough">Save walkthrough notes</button></div></div></dialog>
 
 <dialog id="recordsDialog" class="wide-dialog"><div class="dialog-heading"><div><p class="eyebrow">ON THIS DEVICE</p><h2>Saved estimates & invoices</h2></div><button type="button" class="close" data-close aria-label="Close saved documents">×</button></div><div class="dialog-body"><p class="hint">Saved documents keep their original prices and business details. Client data is not uploaded to GitHub.</p><label for="recordSearch">Find a document</label><input id="recordSearch" type="search" placeholder="Client name or document number"><div id="recordList"></div><div class="backup-tools"><h3>Keep a copy</h3><p class="hint">A backup includes the walkthrough, named estimate drafts, settings, clients, and saved documents. Store it somewhere private; this file is not encrypted.</p><div class="button-row"><button type="button" class="btn secondary" data-action="backup">Export backup</button><button type="button" class="btn outline" data-action="import">Restore backup</button></div><input id="backupFile" type="file" accept="application/json,.json" hidden></div></div></dialog>

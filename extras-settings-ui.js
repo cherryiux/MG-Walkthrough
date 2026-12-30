@@ -1,6 +1,6 @@
-import {CONDITIONS,extraRate,hasConditionRates} from './pricing.mjs?v=25';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,isDishesName} from './catalog.mjs?v=25';
-import {SERVICE_CATEGORIES} from './service-categories.mjs?v=25';
+import {CONDITIONS,extraRate,hasConditionRates} from './pricing.mjs?v=26';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,isDishesName} from './catalog.mjs?v=26';
+import {SERVICE_CATEGORIES} from './service-categories.mjs?v=26';
 
 export function initExtraSettings({escape,priceInput,uid}) {
   const $=id=>document.getElementById(id);

@@ -1,9 +1,9 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=25';
-import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=25';
-import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=25';
-import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,invoiceOptions,businessPricingSettings,frequencyOptions} from './quote-rules.mjs?v=25';
-import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=25';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=26';
+import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=26';
+import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=26';
+import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,invoiceOptions,businessPricingSettings,frequencyOptions} from './quote-rules.mjs?v=26';
+import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=26';
 export {CLEANING_TYPES as TYPES,FREQUENCIES};
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 const TYPES = CLEANING_TYPES;
@@ -46,6 +46,16 @@ export function floorDescription(draft,{includeCounts=true}={}){
 }
 export const cleaningService=draft=>draft.windowsOnly?'Window & additional services':floorRoomCount(draft)&&!hasFullRooms(draft)?'Floors-only cleaning':TYPES[draft.cleanType]||TYPES.standard;
 export function today() { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); }
+export function validDocumentDate(value){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return false;
+  const date=new Date(value+'T12:00:00Z');
+  return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===value;
+}
+export function documentIssueDate(value,createdAt){
+  if(validDocumentDate(value))return value;
+  const created=new Date(createdAt||'');
+  return Number.isNaN(created.getTime())?today():[created.getFullYear(),String(created.getMonth()+1).padStart(2,'0'),String(created.getDate()).padStart(2,'0')].join('-');
+}
 export function fresh() {
   return {client:'',clientId:null,phone:'',address:'',visitDate:today(),serviceDate:'',dueDate:'',notes:'',privateNotes:'',counts:{windows:0},custom:[],rooms:{...DEFAULT_ROOMS},customRooms:[],floorRooms:{},floorTasks:[],floorRate:'',beds:0,bedPolicy:null,estimateDraftId:null,cleanType:'standard',condition:'average',basePrice:'',pricingMode:'auto',adjustmentCents:0,windowsOnly:false,windowRates:{},frequency:'once',windowPrice:'',extras:[],invoiceNumber:'',paymentNotes:'',scopeText:'',documentId:null};
 }
@@ -219,13 +229,14 @@ export function priceFromTotal(draft,target,{manual=false}={}) {
   const rounded=calculate({...priceDraft,basePrice,roundingMode:draft.roundingMode});
   return {basePrice,roundingMode:rounded.total===target?draft.roundingMode:'none'};
 }
-export function makeDocument(draft,settings,kind,number,id) {
+export function makeDocument(draft,settings,kind,number,id,createdAt=new Date().toISOString()) {
   const d=migrate(draft), result=calculate(d);
   if(!d.client.trim()) throw new Error('Enter a client name before creating a document.');
   if(result.missing.length) throw new Error('Set a price for: '+result.missing.join(', ')+'. Enter 0 for an included service.');
   if(!['estimate','invoice'].includes(kind)) throw new Error('Choose estimate or invoice.');
+  if(kind==='invoice')d.visitDate=documentIssueDate(d.visitDate,createdAt);
   d.pricingMode='manual';d.adjustmentCents=0;d.estimateDraftId=null;
-  return {id,kind,number,createdAt:new Date().toISOString(),draft:clone(d),business:clone(normalizeSettings(settings)),calculation:clone(result)};
+  return {id,kind,number,createdAt,draft:clone(d),business:clone(normalizeSettings(settings)),calculation:clone(result)};
 }
 export function offeredExtraPresets(draft,settings,{includeUnselected=false}={}) {
   const exclusions=documentOptions(settings.documentOptions).optionalExtraExclusions;
@@ -243,7 +254,7 @@ export function normalizeRecords(raw) {
   return raw.map(record=>{
     if(!record || typeof record.id!=='string' || !record.id || ids.has(record.id) || typeof record.number!=='string' || !['estimate','invoice'].includes(record.kind)) throw new Error('A saved document is invalid or duplicated.');
     ids.add(record.id);
-    const doc=makeDocument(record.draft,record.business,record.kind,record.number,record.id);
+    const doc=makeDocument(record.draft,record.business,record.kind,record.number,record.id,typeof record.createdAt==='string'?record.createdAt:undefined);
     // Invoices issued before separate invoice settings used the captured estimate options.
     if(doc.kind==='invoice'&&!record.business?.invoiceOptions)delete doc.business.invoiceOptions;
     doc.optionalExtras=doc.kind==='estimate'&&Array.isArray(record.optionalExtras)?record.optionalExtras.filter(name=>typeof name==='string'&&name.trim()).map(name=>name.trim().slice(0,100)):[];

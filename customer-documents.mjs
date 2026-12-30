@@ -1,8 +1,8 @@
-import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService,calculate} from './pricing.mjs?v=25';
-import {parseChecklist,SERVICE_CHECKLISTS,isPetFee,isWindowExtra,WINDOW_SERVICES} from './catalog.mjs?v=25';
-import {documentOptions,frequencyLabel,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=25';
-import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=25';
-import {ORIGINAL_BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=25';
+import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService,calculate,documentIssueDate,validDocumentDate} from './pricing.mjs?v=26';
+import {parseChecklist,SERVICE_CHECKLISTS,isPetFee,isWindowExtra,WINDOW_SERVICES} from './catalog.mjs?v=26';
+import {documentOptions,frequencyLabel,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=26';
+import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=26';
+import {ORIGINAL_BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=26';
 
 const factoryOptional=SERVICE_CHECKLISTS.standard.groups.find(g=>g.title.startsWith('NOT INCLUDED'));
 const agreedScope=text=>parseChecklist(text).filter(g=>g.title!==factoryOptional.title||g.items.join('\n')!==factoryOptional.items.join('\n'));
@@ -60,7 +60,7 @@ const namedPayments=[
  {name:'Venmo',pattern:/^venmo\b/i,field:'venmoHandle',prefix:'@'},
  {name:'Cash App',pattern:/^cash\s*app\b/i,field:'cashAppHandle',prefix:'$'}
 ];
-const paymentMethod=/^(?:venmo|cash\s*app|cash|checks?|zelle|paypal|apple pay|credit cards?|debit cards?|cards?|ach|bank transfer)\b/i;
+const paymentMethod=/^(?:venmo|cash\s*app|cash|checks?|zelle|paypal|apple pay|apple cash|credit cards?|debit cards?|cards?|ach|bank transfer)\b/i;
 
 function invoicePayment(draft,business){
  const custom=draft.paymentNotes?.trim(), defaults=business.paymentNotes?.trim();
@@ -123,7 +123,7 @@ export function customerDocumentModel(doc){
  const total=calculation.total;
  const monthlyTotal=isInvoice?null:commercialMonthlyTotal(d,total);
  const optionalExtras=isInvoice||!options.offerExtras?[]:[...new Set((doc.optionalExtras||[]).filter(name=>!isPetFee({name})).map(name=>estimateServiceName({name})))].filter(name=>!extras.includes(name));
- return {title:isInvoice?'Invoice':'Estimate',number:doc.number,businessName:b.businessName||'MG Cleaners',contact:b.contact||'',client:d.client,address:d.address,phone:d.phone,issued:formatDocumentDate(d.visitDate),serviceDate:d.serviceDate?formatDocumentDate(d.serviceDate):'',dueDate:isInvoice&&d.dueDate?formatDocumentDate(d.dueDate):'',frequency:summaryInvoice?'':frequencyLabel(d),service:cleaningService(d),rooms,floorWork:showDetails?floorWork:'',scopeLabel:fullScope?'Checklist for full-clean rooms':'Included cleaning services',extras:showDetails?extras:[],bedPolicy:serviceTerms,scope,breakdown,optionalExtras,notes:summaryInvoice?'':d.notes||'',payment:isInvoice?invoicePayment(d,b):'',total,totalLabel:isInvoice?'Total due':d.cleanType==='office'&&!d.windowsOnly?'Price per visit':'Estimated total',monthlyTotal,monthlyNote:monthlyTotal===null?'':MONTHLY_ESTIMATE_NOTE};
+ return {title:isInvoice?'Invoice':'Estimate',number:doc.number,businessName:b.businessName||'MG Cleaners',contact:b.contact||'',client:d.client,address:d.address,phone:d.phone,issued:formatDocumentDate(isInvoice?documentIssueDate(d.visitDate,doc.createdAt):d.visitDate),serviceDate:d.serviceDate?formatDocumentDate(d.serviceDate):'',dueDate:isInvoice&&d.dueDate?formatDocumentDate(d.dueDate):'',frequency:summaryInvoice?'':frequencyLabel(d),service:cleaningService(d),rooms,floorWork:showDetails?floorWork:'',scopeLabel:fullScope?'Checklist for full-clean rooms':'Included cleaning services',extras:showDetails?extras:[],bedPolicy:serviceTerms,scope,breakdown,optionalExtras,notes:summaryInvoice?'':d.notes||'',payment:isInvoice?invoicePayment(d,b):'',total,totalLabel:isInvoice?'Total due':d.cleanType==='office'&&!d.windowsOnly?'Price per visit':'Estimated total',monthlyTotal,monthlyNote:monthlyTotal===null?'':MONTHLY_ESTIMATE_NOTE};
 }
 function itemizedPrices(calculation,includeCounts) {
  const {lines,discount,minimumAdjustment,rounding}=calculation;
@@ -137,6 +137,11 @@ function itemizedPrices(calculation,includeCounts) {
  if(minimumAdjustment)prices.push('Minimum charge increase · '+money(minimumAdjustment));
  if(rounding)prices.push('Rounding · '+money(rounding));
  return prices;
+}
+export function invoiceFileTitle(doc){
+ const date=validDocumentDate(doc.draft.serviceDate)?doc.draft.serviceDate:documentIssueDate(doc.draft.visitDate,doc.createdAt);
+ const [year,month,day]=date.split('-');
+ return 'MG Cleaners Invoice '+month+'_'+day+'_'+year+' - '+String(doc.number).replace(/[^a-z0-9_-]+/gi,'_');
 }
 export const OPTIONAL_EXTRAS_NOTE='Reply with any of these extras for an updated estimate.';
 export function customerDocumentText(doc){

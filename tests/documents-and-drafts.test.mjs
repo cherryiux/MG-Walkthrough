@@ -105,3 +105,14 @@ test('invoice payment formatting keeps existing handles and preserves per-invoic
  const handlesOnly=makeDocument(draft,{venmoHandle:'mg-test',cashAppHandle:'$mg-test'},'invoice','INV-3','handles');
  assert.equal(customerDocumentModel(handlesOnly).payment,'Venmo @mg-test / Cash App $mg-test');
 });
+
+test('invoices with a missing issue date use their creation date and keep the service date separately',()=>{
+ const draft={...fresh(),client:'Test',basePrice:'150',visitDate:'',serviceDate:'2026-12-28'};
+ const issued=makeDocument(draft,{},'invoice','122026002','invoice','2026-12-29T20:00:00Z');
+ assert.equal(issued.draft.visitDate,'2026-12-29');
+ const legacy={...issued,draft:{...issued.draft,visitDate:''}};
+ const [restored]=normalizeRecords([legacy]);
+ assert.equal(restored.draft.visitDate,'2026-12-29');
+ assert.equal(customerDocumentModel(restored).issued,'Dec 29, 2026');
+ assert.equal(customerDocumentModel(restored).serviceDate,'Dec 28, 2026');
+});
