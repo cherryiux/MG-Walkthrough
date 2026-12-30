@@ -1,9 +1,9 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=27';
-import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=27';
-import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=27';
-import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,invoiceOptions,businessPricingSettings,frequencyOptions} from './quote-rules.mjs?v=27';
-import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=27';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=28';
+import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=28';
+import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=28';
+import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,invoiceOptions,businessPricingSettings,frequencyOptions} from './quote-rules.mjs?v=28';
+import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=28';
 export {CLEANING_TYPES as TYPES,FREQUENCIES};
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 const TYPES = CLEANING_TYPES;

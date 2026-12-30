@@ -1,4 +1,4 @@
-import {quantity,normalizeBedPolicy} from './pricing.mjs?v=27';
+import {quantity,normalizeBedPolicy} from './pricing.mjs?v=28';
 
 // Convert working copies only. Historical documents and saved agreements retain
 // their original bed counters, terms, and calculations.

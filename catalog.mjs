@@ -1,5 +1,5 @@
-import {SERVICE_CHECKLISTS as HOMES} from './service-checklists.mjs?v=27';
-import {BUSINESS_CHECKLISTS,ORIGINAL_BUSINESS_CHECKLISTS,SERVICE_CATEGORIES,categoryFor} from './service-categories.mjs?v=27';
+import {SERVICE_CHECKLISTS as HOMES} from './service-checklists.mjs?v=28';
+import {BUSINESS_CHECKLISTS,ORIGINAL_BUSINESS_CHECKLISTS,SERVICE_CATEGORIES,categoryFor} from './service-categories.mjs?v=28';
 const SERVICE_CHECKLISTS={...HOMES,...BUSINESS_CHECKLISTS};
 export {SERVICE_CHECKLISTS};
 export const EXTRA_PRESETS=[

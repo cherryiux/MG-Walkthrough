@@ -1,5 +1,5 @@
-import {normalizeRoomPricing} from './estimator.mjs?v=27';
-import {BUSINESS_PRICING,CLEANING_TYPES,isResidential} from './service-categories.mjs?v=27';
+import {normalizeRoomPricing} from './estimator.mjs?v=28';
+import {BUSINESS_PRICING,CLEANING_TYPES,isResidential} from './service-categories.mjs?v=28';
 export {CLEANING_TYPES};
 
 export const PRICING_METHODS = {room:'By room', hourly:'Hourly', area:'By square foot'};
@@ -62,6 +62,7 @@ export function documentOptions(raw) {
   return {
     visibility:Object.hasOwn(VISIBILITY,raw?.visibility) ? raw.visibility : 'scope',
     includeChecklist:raw?.includeChecklist !== false,
+    showPaymentInstructions:raw?.showPaymentInstructions === true,
     offerExtras:raw?.offerExtras === true,
     optionalExtraExclusions:Array.isArray(raw?.optionalExtraExclusions)
       ? [...new Set(raw.optionalExtraExclusions.filter(id=>typeof id==='string'&&/^[\w-]{1,86}$/.test(id)))]
@@ -70,7 +71,7 @@ export function documentOptions(raw) {
 }
 
 export function invoiceOptions(raw) {
-  return {showDetails:raw?.showDetails === true};
+  return {showDetails:raw?.showDetails === true,showPaymentInstructions:raw?.showPaymentInstructions !== false};
 }
 
 export function discountPercent(draft, frequency = draft.frequency) {

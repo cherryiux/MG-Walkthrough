@@ -1,6 +1,6 @@
-import {migrate,normalizeSettings,normalizeRecords,clone,today,documentIssueDate,validDocumentDate,invoicePaymentState} from './pricing.mjs?v=27';
-import {normalizeEstimateDrafts} from './estimate-drafts.mjs?v=27';
-import {captureQuoteRules} from './quote-rules.mjs?v=27';
+import {migrate,normalizeSettings,normalizeRecords,clone,today,documentIssueDate,validDocumentDate,invoicePaymentState} from './pricing.mjs?v=28';
+import {normalizeEstimateDrafts} from './estimate-drafts.mjs?v=28';
+import {captureQuoteRules} from './quote-rules.mjs?v=28';
 export const searchKey=value=>String(value||'').normalize('NFKC').trim().toLocaleLowerCase();
 
 function parseInvoiceNumber(number){

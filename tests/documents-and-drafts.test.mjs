@@ -116,3 +116,22 @@ test('invoices with a missing issue date use their creation date and keep the se
  assert.equal(customerDocumentModel(restored).issued,'Dec 29, 2026');
  assert.equal(customerDocumentModel(restored).serviceDate,'Dec 28, 2026');
 });
+
+test('payment instructions can be shown independently for estimates and invoices across customer exports',()=>{
+ const draft={...fresh(),client:'Sample Client',basePrice:'150',paymentNotes:'Check\nVenmo'};
+ const business={venmoHandle:'@sample',documentOptions:{showPaymentInstructions:true},invoiceOptions:{showPaymentInstructions:false}};
+ const estimate=makeDocument(draft,business,'estimate','EST-1','estimate');
+ const invoice=makeDocument(draft,business,'invoice','122026001','invoice');
+ const [savedEstimate,savedInvoice]=normalizeRecords(JSON.parse(JSON.stringify([estimate,invoice])));
+ assert.equal(customerDocumentModel(savedEstimate).payment,'Check / Venmo @sample');
+ assert.equal(customerDocumentModel(savedInvoice).payment,'');
+ for(const output of [customerDocumentText(savedEstimate),customerDocumentMarkup(savedEstimate,String)])assert.match(output,/Check \/ Venmo @sample/);
+ for(const output of [customerDocumentText(savedInvoice),customerDocumentMarkup(savedInvoice,String)])assert.doesNotMatch(output,/Payment instructions|PAYMENT INSTRUCTIONS|@sample/);
+ const defaults={venmoHandle:'@sample'};
+ const defaultEstimate=makeDocument(draft,defaults,'estimate','EST-2','estimate2');
+ const defaultInvoice=makeDocument(draft,defaults,'invoice','122026002','invoice2');
+ assert.equal(customerDocumentModel(defaultEstimate).payment,'');
+ assert.equal(customerDocumentModel(defaultInvoice).payment,'Check / Venmo @sample');
+ delete defaultInvoice.business.invoiceOptions;
+ assert.equal(customerDocumentModel(normalizeRecords([defaultInvoice])[0]).payment,'Check / Venmo @sample');
+});

@@ -1,8 +1,8 @@
-import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService,calculate,documentIssueDate,validDocumentDate} from './pricing.mjs?v=27';
-import {parseChecklist,SERVICE_CHECKLISTS,isPetFee,isWindowExtra,WINDOW_SERVICES} from './catalog.mjs?v=27';
-import {documentOptions,frequencyLabel,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=27';
-import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=27';
-import {ORIGINAL_BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=27';
+import {CONDITIONS,money,roomDescriptions,bedPolicyText,quantity,floorDescription,cleaningService,calculate,documentIssueDate,validDocumentDate} from './pricing.mjs?v=28';
+import {parseChecklist,SERVICE_CHECKLISTS,isPetFee,isWindowExtra,WINDOW_SERVICES} from './catalog.mjs?v=28';
+import {documentOptions,invoiceOptions,frequencyLabel,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=28';
+import {floorRoomCount,hasFullRooms} from './estimator.mjs?v=28';
+import {ORIGINAL_BUSINESS_CHECKLISTS,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=28';
 
 const factoryOptional=SERVICE_CHECKLISTS.standard.groups.find(g=>g.title.startsWith('NOT INCLUDED'));
 const agreedScope=text=>parseChecklist(text).filter(g=>g.title!==factoryOptional.title||g.items.join('\n')!==factoryOptional.items.join('\n'));
@@ -62,7 +62,7 @@ const namedPayments=[
 ];
 const paymentMethod=/^(?:venmo|cash\s*app|cash|checks?|zelle|paypal|apple pay|apple cash|credit cards?|debit cards?|cards?|ach|bank transfer)\b/i;
 
-function invoicePayment(draft,business){
+function paymentInstructions(draft,business){
  const custom=draft.paymentNotes?.trim(), defaults=business.paymentNotes?.trim();
  const methods=[],instructions=[];
  for(const line of (custom||defaults||'').split(/\r?\n/)){
@@ -123,7 +123,7 @@ export function customerDocumentModel(doc){
  const total=calculation.total;
  const monthlyTotal=isInvoice?null:commercialMonthlyTotal(d,total);
  const optionalExtras=isInvoice||!options.offerExtras?[]:[...new Set((doc.optionalExtras||[]).filter(name=>!isPetFee({name})).map(name=>estimateServiceName({name})))].filter(name=>!extras.includes(name));
- return {title:isInvoice?'Invoice':'Estimate',number:doc.number,businessName:b.businessName||'MG Cleaners',contact:b.contact||'',client:d.client,address:d.address,phone:d.phone,issued:formatDocumentDate(isInvoice?documentIssueDate(d.visitDate,doc.createdAt):d.visitDate),serviceDate:d.serviceDate?formatDocumentDate(d.serviceDate):'',dueDate:isInvoice&&d.dueDate?formatDocumentDate(d.dueDate):'',frequency:summaryInvoice?'':frequencyLabel(d),service:cleaningService(d),rooms,floorWork:showDetails?floorWork:'',scopeLabel:fullScope?'Checklist for full-clean rooms':'Included cleaning services',extras:showDetails?extras:[],bedPolicy:serviceTerms,scope,breakdown,optionalExtras,notes:summaryInvoice?'':d.notes||'',payment:isInvoice?invoicePayment(d,b):'',total,totalLabel:isInvoice?'Total due':d.cleanType==='office'&&!d.windowsOnly?'Price per visit':'Estimated total',monthlyTotal,monthlyNote:monthlyTotal===null?'':MONTHLY_ESTIMATE_NOTE};
+ return {title:isInvoice?'Invoice':'Estimate',number:doc.number,businessName:b.businessName||'MG Cleaners',contact:b.contact||'',client:d.client,address:d.address,phone:d.phone,issued:formatDocumentDate(isInvoice?documentIssueDate(d.visitDate,doc.createdAt):d.visitDate),serviceDate:d.serviceDate?formatDocumentDate(d.serviceDate):'',dueDate:isInvoice&&d.dueDate?formatDocumentDate(d.dueDate):'',frequency:summaryInvoice?'':frequencyLabel(d),service:cleaningService(d),rooms,floorWork:showDetails?floorWork:'',scopeLabel:fullScope?'Checklist for full-clean rooms':'Included cleaning services',extras:showDetails?extras:[],bedPolicy:serviceTerms,scope,breakdown,optionalExtras,notes:summaryInvoice?'':d.notes||'',payment:(isInvoice?invoiceOptions(b.invoiceOptions).showPaymentInstructions:options.showPaymentInstructions)?paymentInstructions(d,b):'',total,totalLabel:isInvoice?'Total due':d.cleanType==='office'&&!d.windowsOnly?'Price per visit':'Estimated total',monthlyTotal,monthlyNote:monthlyTotal===null?'':MONTHLY_ESTIMATE_NOTE};
 }
 function itemizedPrices(calculation,includeCounts) {
  const {lines,discount,minimumAdjustment,rounding}=calculation;
