@@ -1,6 +1,6 @@
-import {migrate,normalizeSettings,normalizeRecords,clone,today,documentIssueDate,validDocumentDate,invoicePaymentState} from './pricing.mjs?v=28';
-import {normalizeEstimateDrafts} from './estimate-drafts.mjs?v=28';
-import {captureQuoteRules} from './quote-rules.mjs?v=28';
+import {migrate,normalizeSettings,normalizeRecords,clone,today,documentIssueDate,validDocumentDate,invoicePaymentState,makeDocument} from './pricing.mjs?v=29';
+import {normalizeEstimateDrafts} from './estimate-drafts.mjs?v=29';
+import {captureQuoteRules} from './quote-rules.mjs?v=29';
 export const searchKey=value=>String(value||'').normalize('NFKC').trim().toLocaleLowerCase();
 
 function parseInvoiceNumber(number){
@@ -42,6 +42,31 @@ export function invoiceNumberAlreadyUsed(office,number){
  if(office.records.some(record=>record.kind==='invoice'&&record.number===number))return true;
  const parsed=parseInvoiceNumber(number);
  return Boolean(parsed&&parsed.sequence<=(normalizeInvoiceSequences(office.invoiceSequences,office.records)[parsed.month]||0));
+}
+export function previewInvoice(office,draft,id){
+ const number=draft.invoiceNumber?.trim()||nextInvoiceNumber(office,draft);
+ if(invoiceNumberAlreadyUsed(office,number))throw new Error('That invoice number has already been used. Enter a new number or leave the number blank.');
+ return makeDocument(draft,office.settings,'invoice',number,id);
+}
+export function issueInvoice(office,preview){
+ const existing=office.records.find(record=>record.id===preview.id);
+ if(existing)return {office,document:existing};
+ const number=preview.draft.invoiceNumber?.trim()||nextInvoiceNumber(office,preview.draft);
+ if(invoiceNumberAlreadyUsed(office,number))throw new Error('That invoice number has already been used. Close the preview and enter a new number.');
+ const document=makeDocument(preview.draft,preview.business,'invoice',number,preview.id);
+ return {document,office:{...office,records:[document,...office.records],invoiceSequences:reserveInvoiceNumber(office,number)}};
+}
+export function invoiceSequenceCorrection(office,month,lastIssued){
+ if(!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)||!Number.isInteger(lastIssued)||lastIssued<0||lastIssued>999)throw new Error('Choose a month and enter the last real invoice sequence (0–999).');
+ const sequences=normalizeInvoiceSequences(office.invoiceSequences,office.records);
+ if(lastIssued>(sequences[month]||0))throw new Error('Use Continue numbering from an existing invoice to increase the sequence.');
+ const removed=office.records.filter(record=>{
+  const parsed=record.kind==='invoice'?parseInvoiceNumber(record.number):null;
+  return parsed?.month===month&&parsed.sequence>lastIssued;
+ });
+ if(removed.some(record=>record.payment?.status!=='pending'))throw new Error('This correction would remove an invoice recorded as paid or untracked. Choose a higher last-issued sequence.');
+ const ids=new Set(removed.map(record=>record.id));
+ return {removed,office:{...office,records:office.records.filter(record=>!ids.has(record.id)),invoiceSequences:{...sequences,[month]:lastIssued}}};
 }
 export function updateInvoicePayment(records,id,payment){
  return records.map(record=>record.kind==='invoice'&&record.id===id?{...record,payment:invoicePaymentState(payment)}:record);

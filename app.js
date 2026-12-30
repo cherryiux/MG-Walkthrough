@@ -1,23 +1,23 @@
-import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=28';
-import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist,isPetFee} from './catalog.mjs?v=28';
-import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=28';
-import {automaticBase,syncAutoPrice} from './estimator.mjs?v=28';
-import {initQuoteTools} from './quote-tools.js?v=28';
-import {normalizeOffice,nextInvoiceNumber,reserveInvoiceNumber,seedInvoiceNumber,invoiceNumberAlreadyUsed,updateInvoicePayment,invoiceHistory,invoiceBalance} from './clients.mjs?v=28';
-import {initFeatures} from './features.js?v=28';
-import {initWorkspaceUI} from './workspace-ui.js?v=28';
-import {customerDocumentMarkup,customerDocumentText,customerDocumentModel,documentScope,withoutPetFees} from './customer-documents.mjs?v=28';
-import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=28';
-import {initServiceOptions} from './service-options.js?v=28';
-import {initEstimateDraftUI} from './estimate-draft-ui.js?v=28';
-import {moveBedChargeToExtras} from './legacy-beds.mjs?v=28';
-import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=28';
-import {initQuoteSettings} from './quote-settings-ui.js?v=28';
-import {initExtraSettings} from './extras-settings-ui.js?v=28';
-import {initFloorScope} from './floor-scope-ui.js?v=28';
-import {initRoomCounterSettings} from './room-counter-settings.js?v=28';
-import {updateRoomDefaultPrices} from './room-options.mjs?v=28';
-import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=28';
+import {STORAGE_KEY,ROOMS,CONDITIONS,clone,money,cents,quantity,today,fresh,migrate,normalizeSettings,hasPricingInputs,calculate,makeDocument,normalizeRecords,roomDescriptions,floorDescription,cleaningService,bedPolicyText,offeredExtraPresets,hasConditionRates,extraRate} from './pricing.mjs?v=29';
+import {EXTRA_PRESETS,isWindowExtra,orderedExtras,extraCatalog,extraFitsService,isOriginalBusinessChecklist,isPetFee} from './catalog.mjs?v=29';
+import {SERVICE_CATEGORIES,categoryFor,isResidential,RENTAL_LINEN_POLICY} from './service-categories.mjs?v=29';
+import {automaticBase,syncAutoPrice} from './estimator.mjs?v=29';
+import {initQuoteTools} from './quote-tools.js?v=29';
+import {normalizeOffice,reserveInvoiceNumber,seedInvoiceNumber,invoiceMonth,previewInvoice,issueInvoice,invoiceSequenceCorrection,updateInvoicePayment,invoiceHistory,invoiceBalance} from './clients.mjs?v=29';
+import {initFeatures} from './features.js?v=29';
+import {initWorkspaceUI} from './workspace-ui.js?v=29';
+import {customerDocumentMarkup,customerDocumentText,customerDocumentModel,documentScope,withoutPetFees} from './customer-documents.mjs?v=29';
+import {documentPdf,readyPdfButtons,savePdf,sharePdf,printDocument,documentLogoData} from './pdf-export.js?v=29';
+import {initServiceOptions} from './service-options.js?v=29';
+import {initEstimateDraftUI} from './estimate-draft-ui.js?v=29';
+import {moveBedChargeToExtras} from './legacy-beds.mjs?v=29';
+import {availableFrequencies,captureQuoteRules,discountPercent,frequencyLabel,frequencyOptions,commercialMonthlyTotal,MONTHLY_ESTIMATE_NOTE} from './quote-rules.mjs?v=29';
+import {initQuoteSettings} from './quote-settings-ui.js?v=29';
+import {initExtraSettings} from './extras-settings-ui.js?v=29';
+import {initFloorScope} from './floor-scope-ui.js?v=29';
+import {initRoomCounterSettings} from './room-counter-settings.js?v=29';
+import {updateRoomDefaultPrices} from './room-options.mjs?v=29';
+import {initTotalEditor,setMainCleaningPrice} from './total-editor.js?v=29';
 let featureUI=null,quoteUI=null,workspaceUI=null,serviceUI=null,estimateUI=null,quoteSettingsUI=null,extraSettingsUI=null,floorUI=null,roomCounterSettings=null,totalEditor=null;
 
 const DATA_KEY='mg-cleaners-office-v1';
@@ -46,9 +46,9 @@ $('dialogs').innerHTML=`
 
 <dialog id="recordsDialog" class="wide-dialog"><div class="dialog-heading"><div><p class="eyebrow">ON THIS DEVICE</p><h2>Saved estimates & invoices</h2></div><button type="button" class="close" data-close aria-label="Close saved documents">×</button></div><div class="dialog-body"><p class="hint">Saved documents keep their original prices and business details. Client data is not uploaded to GitHub.</p><label for="recordSearch">Find a document</label><input id="recordSearch" type="search" placeholder="Client name or document number"><div id="recordList"></div><section id="invoiceHistory" hidden>
   <div class="invoice-history-totals" id="invoiceHistoryTotals"></div><label for="invoicePaymentFilter">Payment status</label><select id="invoicePaymentFilter"><option value="all">All invoices</option><option value="pending">Pending</option><option value="paid">Paid</option><option value="untracked">Payment not recorded</option></select>
-  <div id="invoiceHistoryList"></div><button class="text-button" type="button" data-action="seedInvoice">Continue numbering from an existing invoice</button>
+  <div id="invoiceHistoryList"></div><button class="text-button" type="button" data-action="seedInvoice">Continue numbering from an existing invoice</button><button class="text-button" type="button" data-action="correctInvoiceSequence">Correct numbering after test invoices</button>
 </section><div class="backup-tools"><h3>Keep a copy</h3><p class="hint">A backup includes the walkthrough, named estimate drafts, settings, clients, and saved documents. Store it somewhere private; this file is not encrypted.</p><div class="button-row"><button type="button" class="btn secondary" data-action="backup">Export backup</button><button type="button" class="btn outline" data-action="import">Restore backup</button></div><input id="backupFile" type="file" accept="application/json,.json" hidden></div></div></dialog>
-<dialog id="documentDialog" class="document-dialog"><div class="dialog-heading"><h2 id="documentTitle">Document</h2><button type="button" class="close" data-close aria-label="Close document">×</button></div><div class="document-tools"><label class="document-format" for="documentFormat">PDF layout<select id="documentFormat"><option value="phone">Phone</option><option value="letter">US Letter</option></select></label><button class="btn" type="button" data-action="saveDocumentPdf" data-pdf>Save PDF</button><button class="btn secondary" type="button" data-action="shareDocumentPdf" data-pdf>Share PDF</button><button class="btn outline" type="button" data-action="print">Print Letter</button><button class="btn secondary" type="button" data-action="share">Share text</button><button class="btn outline" type="button" data-action="downloadDocument">Download HTML</button><button class="text-button" type="button" data-action="convert" id="convertButton" hidden>Use for an invoice ↗</button><button class="btn outline" type="button" data-action="editInvoicePayment" id="documentPaymentButton" hidden>Payment status</button><p class="hint">Save PDF creates a file directly. Share PDF opens supported sharing options. Print Letter opens the system print dialog.</p><p id="documentStatus" role="status" aria-live="polite"></p></div><article id="documentPreview" class="document-paper"></article></dialog>`;
+<dialog id="documentDialog" class="document-dialog"><div class="dialog-heading"><h2 id="documentTitle">Document</h2><button type="button" class="close" data-close aria-label="Close document">×</button></div><div class="document-tools"><label class="document-format" for="documentFormat">PDF layout<select id="documentFormat"><option value="phone">Phone</option><option value="letter">US Letter</option></select></label><button class="btn" type="button" data-action="issueInvoice" id="issueInvoiceButton" hidden>Issue invoice</button><button class="btn" type="button" data-action="saveDocumentPdf" data-issued-only data-pdf>Save PDF</button><button class="btn secondary" type="button" data-action="shareDocumentPdf" data-issued-only data-pdf>Share PDF</button><button class="btn outline" type="button" data-action="print" data-issued-only>Print Letter</button><button class="btn secondary" type="button" data-action="share" data-issued-only>Share text</button><button class="btn outline" type="button" data-action="downloadDocument" data-issued-only>Download HTML</button><button class="text-button" type="button" data-action="convert" id="convertButton" hidden>Use for an invoice ↗</button><button class="btn outline" type="button" data-action="editInvoicePayment" id="documentPaymentButton" hidden>Payment status</button><p class="hint" data-issued-only>Save PDF creates a file directly. Share PDF opens supported sharing options. Print Letter opens the system print dialog.</p><p id="documentStatus" role="status" aria-live="polite"></p></div><article id="documentPreview" class="document-paper"></article></dialog>`;
 
 let storageBlocked=false,initialProblem='',office, draft;
 try { const raw=localStorage.getItem(DATA_KEY); const parsed=raw?JSON.parse(raw):{}; office=normalizeOffice(parsed); }
@@ -60,7 +60,7 @@ if(!draft.estimateDraftId&&!draft.clientId&&!draft.documentId&&draft.pricingMode
   draft.scopeText=office.settings.checklists[draft.cleanType];
 }
 moveBedChargeToExtras(draft,uid);
-let history=[],currentDocument=null,focusSnapshot=null,editedInput=null;
+let history=[],currentDocument=null,documentIsPreview=false,focusSnapshot=null,editedInput=null;
 const message=text=>{$('status').textContent=text;};
 function warn(text){$('storageWarning').hidden=false;$('storageWarning').textContent=text;}
 function write(key,value){if(storageBlocked){warn(initialProblem||'Saving is unavailable. Export a backup before closing.');return false;}try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{warn('Browser storage is unavailable or full. Your latest changes are not saved. Export a backup before closing.');return false;}}
@@ -232,7 +232,8 @@ $('settingsForm').addEventListener('submit',event=>{
 });
 
 $('dialogs').insertAdjacentHTML('beforeend',`<dialog class="wide-dialog" id="invoicePaymentDialog"><div class="dialog-heading"><h2>Invoice payment</h2><button class="close" type="button" data-close aria-label="Close payment">×</button></div><form id="invoicePaymentForm"><div class="dialog-body"><p id="invoicePaymentLabel"></p><label for="paymentStatus">Status</label><select id="paymentStatus"><option value="pending">Pending</option><option value="paid">Paid</option><option value="untracked">Payment not recorded</option></select><div id="paymentDateField"><label for="paidDate">Payment date (optional)</label><input type="date" id="paidDate"></div></div><div class="dialog-footer"><button class="btn" type="submit">Save payment</button></div></form></dialog>
-<dialog class="wide-dialog" id="invoiceSeedDialog"><div class="dialog-heading"><h2>Continue invoice numbering</h2><button class="close" type="button" data-close aria-label="Close numbering">×</button></div><form id="invoiceSeedForm"><div class="dialog-body"><label for="lastInvoiceNumber">Last invoice number already issued</label><input id="lastInvoiceNumber" inputmode="numeric" required placeholder="122026002"><p class="hint">Enter the highest number already used for a month, including invoices from your old spreadsheet. The next invoice for that month continues from it. Later months start at 001.</p></div><div class="dialog-footer"><button class="btn" type="submit">Save last number</button></div></form></dialog>`);
+<dialog class="wide-dialog" id="invoiceSeedDialog"><div class="dialog-heading"><h2>Continue invoice numbering</h2><button class="close" type="button" data-close aria-label="Close numbering">×</button></div><form id="invoiceSeedForm"><div class="dialog-body"><label for="lastInvoiceNumber">Last invoice number already issued</label><input id="lastInvoiceNumber" inputmode="numeric" required placeholder="122026002"><p class="hint">Enter the highest number already used for a month, including invoices from your old spreadsheet. The next invoice for that month continues from it. Later months start at 001.</p></div><div class="dialog-footer"><button class="btn" type="submit">Save last number</button></div></form></dialog>
+<dialog class="wide-dialog" id="invoiceCorrectionDialog"><div class="dialog-heading"><h2>Correct invoice numbering</h2><button class="close" type="button" data-close aria-label="Close correction">×</button></div><form id="invoiceCorrectionForm"><div class="dialog-body"><div class="fields two"><div><label for="correctionMonth">Invoice month</label><input id="correctionMonth" type="month" required></div><div><label for="lastRealSequence">Last real invoice sequence</label><input id="lastRealSequence" type="number" min="0" max="999" step="1" required placeholder="2"></div></div><p class="hint">Enter only the final three digits of the last actual invoice. Enter 0 if none were issued that month.</p><div id="invoiceCorrectionReview" role="status"></div><label class="setting-check"><input type="checkbox" id="confirmUnsent" required> I confirm that all listed invoices were test copies and were never sent or given to clients.</label></div><div class="dialog-footer"><button class="btn" type="submit" id="applyInvoiceCorrection" disabled>Remove test invoices and reset number</button></div></form></dialog>`);
 let paymentRecordId=null;
 const paymentLabel=status=>({pending:'Pending',paid:'Paid',untracked:'Payment not recorded'})[status]||'Payment not recorded';
 function renderInvoiceHistory(){
@@ -274,6 +275,32 @@ $('invoiceSeedForm').addEventListener('submit',event=>{
   }catch(error){alert(error.message);}
   });
 });
+function reviewInvoiceCorrection(){
+  $('confirmUnsent').checked=false;
+  $('applyInvoiceCorrection').disabled=true;
+  const month=$('correctionMonth').value,last=$('lastRealSequence').value;
+  if(!month||last===''){$('invoiceCorrectionReview').textContent='Choose the month and last issued sequence.';return;}
+  try{
+    const correction=invoiceSequenceCorrection(office,month,Number(last));
+    $('invoiceCorrectionReview').innerHTML=correction.removed.length?`<p>These saved invoices will be removed:</p><ul>${correction.removed.map(record=>`<li>${escape(record.number)} · ${escape(record.draft.client)} · ${money(record.calculation.total)}</li>`).join('')}</ul>`:'<p>There are no saved test records to remove. The monthly counter will be reset.</p>';
+    $('applyInvoiceCorrection').disabled=false;
+  }catch(error){$('invoiceCorrectionReview').textContent=error.message;}
+}
+$('correctionMonth').addEventListener('input',reviewInvoiceCorrection);
+$('lastRealSequence').addEventListener('input',reviewInvoiceCorrection);
+$('invoiceCorrectionForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(!$('confirmUnsent').checked)return;
+  const month=$('correctionMonth').value,last=Number($('lastRealSequence').value);
+  withInvoiceOffice(()=>{
+    try{
+      const correction=invoiceSequenceCorrection(office,month,last);
+      const list=correction.removed.map(record=>record.number+' · '+record.draft.client).join('\n');
+      if(!confirm('Reset '+month+' to sequence '+String(last).padStart(3,'0')+'?'+(list?'\nRemove these unsent invoices:\n'+list:'\nNo saved invoices will be removed.')))return;
+      if(write(DATA_KEY,correction.office)){office=correction.office;renderRecords();renderSummary();$('invoiceCorrectionDialog').close();message('Invoice numbering corrected.');}
+    }catch(error){alert(error.message);}
+  });
+});
 function showRecords(){renderRecords();$('recordsDialog').showModal();}
 function renderRecords(){const query=$('recordSearch').value.trim().toLowerCase(),records=office.records.filter(r=>(r.draft.client+' '+r.number).toLowerCase().includes(query));$('recordList').innerHTML=records.length?records.map(r=>`<div class="record"><button class="record-open" type="button" data-action="openRecord" data-id="${escape(r.id)}"><strong>${escape(r.draft.client)}</strong><small>${r.kind==='invoice'?'Invoice':'Estimate'} · ${escape(r.number)} · ${escape(r.draft.visitDate)}</small></button><strong class="record-amount">${money(customerDocumentModel(r).total)}</strong><button type="button" class="remove" data-action="deleteRecord" data-id="${escape(r.id)}" aria-label="Delete ${escape(r.number)}">Delete</button></div>`).join(''):'<p class="hint">No documents here yet. Create an estimate or invoice from your walkthrough.</p>';estimateUI?.render();renderInvoiceHistory();}
 $('recordSearch').addEventListener('input',renderRecords);
@@ -284,23 +311,49 @@ const documentFormat=$('documentFormat');
 documentFormat.value=matchMedia('(max-width:720px)').matches?'phone':'letter';
 function updateDocumentFormat(){
   $('documentPreview').classList.toggle('document-phone',documentFormat.value==='phone');
-  $('documentStatus').textContent='Saved on this device.';
+  $('documentStatus').textContent=documentIsPreview?'Preview only. Issue the invoice when you are ready to save and share it.':'Saved on this device.';
 }
 documentFormat.addEventListener('change',updateDocumentFormat);
-function showDocument(doc){if($('priceDetailsDialog').open)$('priceDetailsDialog').close();currentDocument=doc;$('documentTitle').textContent=(doc.kind==='invoice'?'Invoice':'Estimate')+' · '+doc.number;$('documentPreview').innerHTML=documentMarkup(doc);$('convertButton').hidden=doc.kind!=='estimate';$('documentPaymentButton').hidden=doc.kind!=='invoice';if(doc.kind==='invoice')$('documentPaymentButton').textContent=paymentLabel(doc.payment.status)+' · Edit payment';updateDocumentFormat();if(!$('documentDialog').open)$('documentDialog').showModal();readyPdfButtons($('documentDialog'));}
+function showDocument(doc,{preview=false}={}){
+  if($('priceDetailsDialog').open)$('priceDetailsDialog').close();
+  currentDocument=doc;documentIsPreview=preview;
+  $('documentTitle').textContent=(preview?'Invoice preview':doc.kind==='invoice'?'Invoice':'Estimate')+' · '+doc.number;
+  $('documentPreview').innerHTML=documentMarkup(doc);
+  $('convertButton').hidden=doc.kind!=='estimate';
+  $('documentPaymentButton').hidden=doc.kind!=='invoice'||preview;
+  $('issueInvoiceButton').hidden=!preview;
+  $('documentDialog').querySelectorAll('[data-issued-only]').forEach(button=>button.hidden=preview);
+  if(doc.kind==='invoice')$('documentPaymentButton').textContent=paymentLabel(doc.payment.status)+' · Edit payment';
+  updateDocumentFormat();
+  if(!$('documentDialog').open)$('documentDialog').showModal();
+  if(!preview)readyPdfButtons($('documentDialog'));
+}
+function documentError(error){
+  message(error.message);alert(error.message);
+  if(!draft.client.trim())$('client').focus();else{const input=document.querySelector('#app input:invalid')||(!draft.basePrice?$('basePrice'):null);input?.focus();}
+}
+function openInvoicePreview(){
+  try{showDocument(previewInvoice(office,draft,uid()),{preview:true});}
+  catch(error){documentError(error);}
+}
+function confirmInvoiceIssue(preview){
+  if(!documentIsPreview||currentDocument!==preview||!$('documentDialog').open)return;
+  try{
+    const result=issueInvoice(office,preview);
+    if(!write(DATA_KEY,result.office))throw new Error('The invoice could not be saved. Export a backup or free browser storage, then try again.');
+    office=result.office;renderSummary();showDocument(result.document);message('Invoice issued and saved.');
+  }catch(error){$('documentStatus').textContent=error.message;alert(error.message);}
+}
 function saveDocument(kind,optionalExtras=[]){
   try{
-    const id=uid(),prefix=kind==='invoice'?'INV':'EST';
-    const generated=prefix+'-'+today().replaceAll('-','')+'-'+id.replaceAll('-','').slice(0,8).toUpperCase();
-    const number=kind==='invoice'?(draft.invoiceNumber.trim()||nextInvoiceNumber(office,draft)):generated;
-    if(kind==='invoice'?invoiceNumberAlreadyUsed(office,number):office.records.some(r=>r.kind===kind&&r.number===number))throw new Error('That document number has already been used. Enter a new number or leave it blank for automatic numbering.');
-    const prepared=kind==='estimate'?withoutPetFees(draft):draft;
-    const doc=makeDocument(prepared,office.settings,kind,number,id),next={...office,records:[doc,...office.records]};
-    if(kind==='estimate')doc.optionalExtras=optionalExtras;
-    else next.invoiceSequences=reserveInvoiceNumber(office,number);
+    const id=uid();
+    const number='EST-'+today().replaceAll('-','')+'-'+id.replaceAll('-','').slice(0,8).toUpperCase();
+    if(office.records.some(r=>r.kind===kind&&r.number===number))throw new Error('That document number has already been used.');
+    const doc=makeDocument(withoutPetFees(draft),office.settings,kind,number,id),next={...office,records:[doc,...office.records]};
+    doc.optionalExtras=optionalExtras;
     if(!write(DATA_KEY,next))throw new Error('The document could not be saved. Export a backup or free browser storage, then try again.');
-    office=next;renderSummary();showDocument(doc);message((kind==='invoice'?'Invoice':'Estimate')+' saved.');
-  }catch(error){message(error.message);alert(error.message);if(!draft.client.trim())$('client').focus();else{const input=document.querySelector('#app input:invalid')||(!draft.basePrice?$('basePrice'):null);input?.focus();}}
+    office=next;renderSummary();showDocument(doc);message('Estimate saved.');
+  }catch(error){documentError(error);}
 }
 function createEstimate(){
   if(!office.settings.documentOptions.offerExtras||!draft.client.trim()||calculate(withoutPetFees(draft)).missing.length){saveDocument('estimate');return;}
@@ -353,16 +406,18 @@ document.addEventListener('click',async event=>{
   else if(action==='undo'){if(!history.length)return;draft=history.pop();persist();render();message('Last change undone.');}
   else if(action==='new')startNewWalkthrough();
   else if(action==='estimate')createEstimate();
-  else if(action==='invoice')await withInvoiceOffice(()=>saveDocument('invoice'));
+  else if(action==='invoice')await withInvoiceOffice(openInvoicePreview);
+  else if(action==='issueInvoice'){const preview=currentDocument;await withInvoiceOffice(()=>confirmInvoiceIssue(preview));}
   else if(action==='walkthrough'){download(walkthroughText(),'MG_Walkthrough_'+today()+'.txt','text/plain;charset=utf-8');message('Walkthrough text downloaded. Private notes are excluded.');}
-  else if(action==='editInvoicePayment')openInvoicePayment(id?office.records.find(record=>record.id===id):currentDocument);
+  else if(action==='editInvoicePayment'&&(id||!documentIsPreview))openInvoicePayment(id?office.records.find(record=>record.id===id):currentDocument);
+  else if(action==='correctInvoiceSequence'){$('correctionMonth').value=invoiceMonth(draft);$('lastRealSequence').value='';reviewInvoiceCorrection();$('invoiceCorrectionDialog').showModal();}
   else if(action==='seedInvoice'){$('lastInvoiceNumber').value='';$('invoiceSeedDialog').showModal();}
   else if(action==='openRecord'){const record=office.records.find(x=>x.id===id);if(record){$('recordsDialog').close();showDocument(record);}}
   else if(action==='deleteRecord'){const selected=office.records.find(x=>x.id===id);if(selected&&confirm(`Delete ${selected.number} from this device? Export a backup first if you need a copy.`)){await withInvoiceOffice(()=>{const record=office.records.find(x=>x.id===id);if(!record)return;const next={...office,records:office.records.filter(x=>x.id!==id),invoiceSequences:record.kind==='invoice'?reserveInvoiceNumber(office,record.number):office.invoiceSequences};if(write(DATA_KEY,next)){office=next;renderRecords();renderSummary();}});}}
-  else if(action==='print'&&currentDocument){$('documentStatus').textContent=printDocument($('documentPreview'))?'Print opened. Close the print dialog to return to this document.':'Printing is unavailable here. Use Save PDF or Share PDF.';}
-  else if(['saveDocumentPdf','shareDocumentPdf'].includes(action)&&currentDocument){try{const file=documentPdf(currentDocument,documentFormat.value);if(action==='shareDocumentPdf')await sharePdf(file,$('documentStatus'));else savePdf(file,$('documentStatus'));}catch(error){$('documentStatus').textContent=error.message;readyPdfButtons($('documentDialog'));}}
-  else if(action==='share'&&currentDocument){const text=documentText(currentDocument);try{if(navigator.share)await navigator.share({title:currentDocument.number,text});else{await navigator.clipboard.writeText(text);$('documentStatus').textContent='Copied. Paste into a message to your client.';}}catch(error){if(error.name!=='AbortError'){$('documentStatus').textContent='Sharing is unavailable. A text copy has been downloaded instead.';download(text,currentDocument.number+'.txt','text/plain;charset=utf-8');}}}
-  else if(action==='downloadDocument'&&currentDocument){const doc=currentDocument,paperClass=$('documentPreview').className;const [css,logo]=await Promise.all([fetch(document.querySelector('link[rel=stylesheet]').href).then(r=>r.ok?r.text():'').catch(()=>''),documentLogoData().catch(()=>new URL('assets/hummingbird.svg',location.href).href)]),html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(doc.number)}</title><style>${css}\nbody{background:white}.document-paper{width:calc(100% - 24px);max-width:800px;margin:20px auto}.document-paper.document-phone{max-width:420px}@media print{.document-paper{margin:0;padding:0}}</style></head><body><article class="${paperClass}">${documentMarkup(doc,logo)}</article></body></html>`;download(html,doc.number.replace(/[^a-z0-9_-]/gi,'_')+'.html','text/html;charset=utf-8');$('documentStatus').textContent='Document downloaded. Open it in a browser to print or save as PDF.';}
+  else if(action==='print'&&currentDocument&&!documentIsPreview){$('documentStatus').textContent=printDocument($('documentPreview'))?'Print opened. Close the print dialog to return to this document.':'Printing is unavailable here. Use Save PDF or Share PDF.';}
+  else if(['saveDocumentPdf','shareDocumentPdf'].includes(action)&&currentDocument&&!documentIsPreview){try{const file=documentPdf(currentDocument,documentFormat.value);if(action==='shareDocumentPdf')await sharePdf(file,$('documentStatus'));else savePdf(file,$('documentStatus'));}catch(error){$('documentStatus').textContent=error.message;readyPdfButtons($('documentDialog'));}}
+  else if(action==='share'&&currentDocument&&!documentIsPreview){const text=documentText(currentDocument);try{if(navigator.share)await navigator.share({title:currentDocument.number,text});else{await navigator.clipboard.writeText(text);$('documentStatus').textContent='Copied. Paste into a message to your client.';}}catch(error){if(error.name!=='AbortError'){$('documentStatus').textContent='Sharing is unavailable. A text copy has been downloaded instead.';download(text,currentDocument.number+'.txt','text/plain;charset=utf-8');}}}
+  else if(action==='downloadDocument'&&currentDocument&&!documentIsPreview){const doc=currentDocument,paperClass=$('documentPreview').className;const [css,logo]=await Promise.all([fetch(document.querySelector('link[rel=stylesheet]').href).then(r=>r.ok?r.text():'').catch(()=>''),documentLogoData().catch(()=>new URL('assets/hummingbird.svg',location.href).href)]),html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(doc.number)}</title><style>${css}\nbody{background:white}.document-paper{width:calc(100% - 24px);max-width:800px;margin:20px auto}.document-paper.document-phone{max-width:420px}@media print{.document-paper{margin:0;padding:0}}</style></head><body><article class="${paperClass}">${documentMarkup(doc,logo)}</article></body></html>`;download(html,doc.number.replace(/[^a-z0-9_-]/gi,'_')+'.html','text/html;charset=utf-8');$('documentStatus').textContent='Document downloaded. Open it in a browser to print or save as PDF.';}
   else if(action==='convert'&&currentDocument){if(confirm('Use this estimate for an invoice? This replaces the current draft; the saved estimate stays unchanged.')){const snapshot=clone(withoutPetFees(currentDocument.draft));snapshot.invoiceNumber='';snapshot.visitDate=today();commitMutation(()=>draft=snapshot);$('documentDialog').close();message('Estimate loaded. Adjust the cleaning date or prices, then create the invoice.');(matchMedia('(max-width:720px)').matches?$('basePrice'):$('quoteSummary')).scrollIntoView({block:'start',behavior:'smooth'});}}
   else if(action==='backup'){const backup={app:'MG Cleaners',version:1,exportedAt:new Date().toISOString(),draft,office};if(storageBlocked){try{backup.recovery={draft:localStorage.getItem(STORAGE_KEY),office:localStorage.getItem(DATA_KEY)};}catch{}}download(JSON.stringify(backup,null,2),'MG_Cleaners_backup_'+today()+'.json','application/json');message('Backup exported. Keep it somewhere private.');}
   else if(action==='import')$('backupFile').click();

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,calculate,makeDocument,normalizeSettings} from '../pricing.mjs';
-import {normalizeOffice,saveClient,loadClient,clientMatches,nextInvoiceNumber,reserveInvoiceNumber,seedInvoiceNumber,invoiceNumberAlreadyUsed,updateInvoicePayment,invoiceHistory,invoiceBalance} from '../clients.mjs';
+import {normalizeOffice,saveClient,loadClient,clientMatches,nextInvoiceNumber,reserveInvoiceNumber,seedInvoiceNumber,invoiceNumberAlreadyUsed,previewInvoice,issueInvoice,invoiceSequenceCorrection,updateInvoicePayment,invoiceHistory,invoiceBalance} from '../clients.mjs';
 import {customerDocumentText} from '../customer-documents.mjs';
 import {EXTRA_PRESETS,starterChecklist,checklistText,parseChecklist} from '../catalog.mjs';
 test('client load restores agreed terms while clearing visit-specific invoice details',()=>{
@@ -59,4 +59,33 @@ test('payment tracking survives backups, keeps old invoices untracked and search
  office.records=updateInvoicePayment(office.records,'new',{status:'pending',paidDate:'2027-01-05'});
  assert.deepEqual(office.records[0].payment,{status:'pending',paidDate:''});
  assert.equal(invoiceHistory(office.records,'','paid').length,0);
+});
+
+test('repeated invoice previews leave records, numbering and payment totals untouched until issued',()=>{
+ let office=normalizeOffice({invoiceSequences:{'2026-12':2}});
+ const draft={...fresh(),client:'Sample',basePrice:'150',visitDate:'2026-12-28'};
+ const first=previewInvoice(office,draft,'preview1'),last=previewInvoice(office,draft,'preview2');
+ assert.equal(first.number,'122026003');assert.equal(last.number,first.number);
+ assert.equal(office.records.length,0);assert.equal(office.invoiceSequences['2026-12'],2);assert.equal(invoiceBalance(office.records).pending,0);
+ const result=issueInvoice(office,last);office=result.office;
+ assert.equal(result.document.number,'122026003');assert.equal(office.records.length,1);
+ assert.equal(invoiceBalance(office.records).pending,15000);
+ assert.equal(nextInvoiceNumber(office,draft),'122026004');
+ assert.equal(issueInvoice(office,last).office.records.length,1);
+ const stale=issueInvoice(office,first);assert.equal(stale.document.number,'122026004');
+});
+
+test('sequence correction removes only confirmed trailing pending invoices for the selected month',()=>{
+ const draft={...fresh(),client:'Sample',basePrice:'150',visitDate:'2026-12-28'};
+ let office=normalizeOffice({invoiceSequences:{'2026-12':9,'2026-11':4},records:[
+  makeDocument(draft,{},'invoice','122026002','actual'),makeDocument(draft,{},'invoice','122026008','test'),makeDocument(draft,{},'invoice','122026009','test2'),
+  makeDocument(draft,{},'invoice','112026004','other')]});
+ const {removed,office:corrected}=invoiceSequenceCorrection(office,'2026-12',2);
+ assert.deepEqual(removed.map(x=>x.number),['122026008','122026009']);
+ assert.equal(office.records.length,4);assert.equal(corrected.records.length,2);
+ assert.equal(nextInvoiceNumber(normalizeOffice(corrected),draft),'122026003');
+ assert.equal(corrected.invoiceSequences['2026-11'],4);
+ const paid={...office,records:updateInvoicePayment(office.records,'test',{status:'paid'})};
+ assert.throws(()=>invoiceSequenceCorrection(paid,'2026-12',2),/paid or untracked/);
+ assert.throws(()=>invoiceSequenceCorrection(office,'2026-12',10),/Continue numbering/);
 });
