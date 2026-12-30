@@ -1,6 +1,6 @@
-import {FLOOR_TASKS,floorRoomCount} from './estimator.mjs?v=26';
-import {ROOMS,floorDescription,quantity} from './pricing.mjs?v=26';
-import {walkthroughRoomCounters,roomPresetsFor} from './room-options.mjs?v=26';
+import {FLOOR_TASKS,floorRoomCount} from './estimator.mjs?v=27';
+import {ROOMS,floorDescription,quantity} from './pricing.mjs?v=27';
+import {walkthroughRoomCounters,roomPresetsFor} from './room-options.mjs?v=27';
 
 export function initFloorScope({draft,settings,mutate,escape,priceInput}){
   const $=id=>document.getElementById(id);

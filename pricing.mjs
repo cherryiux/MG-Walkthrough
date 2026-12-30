@@ -1,9 +1,9 @@
 // Pure calculations and migration helpers shared by the app and Node's tests.
-import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=26';
-import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=26';
-import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=26';
-import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,invoiceOptions,businessPricingSettings,frequencyOptions} from './quote-rules.mjs?v=26';
-import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=26';
+import {EXTRA_PRESETS,defaultChecklistText,normalizeExtraOrder,legacyStarterChecklist,checklistText,normalizeCustomExtras,orderedExtras,isDishesName,extraFitsService,isOriginalBusinessChecklist} from './catalog.mjs?v=27';
+import {DEFAULT_ROOMS,FLOOR_TASKS,floorRoomCount,hasFullRooms,defaultRoomPricing,normalizeRoomPricing,normalizeCustomRooms} from './estimator.mjs?v=27';
+import {ROOM_NAMES,normalizeRoomShortcuts,normalizeRoomPriceChoices,normalizeRoomCounters} from './room-options.mjs?v=27';
+import {CLEANING_TYPES,FREQUENCIES,PRICING_METHODS,normalizeQuoteRules,numericField,discountPercent,documentOptions,invoiceOptions,businessPricingSettings,frequencyOptions} from './quote-rules.mjs?v=27';
+import {isResidential,SERVICE_CATEGORIES} from './service-categories.mjs?v=27';
 export {CLEANING_TYPES as TYPES,FREQUENCIES};
 export const STORAGE_KEY = 'mg-cleaners-walkthrough-v1';
 const TYPES = CLEANING_TYPES;
@@ -55,6 +55,10 @@ export function documentIssueDate(value,createdAt){
   if(validDocumentDate(value))return value;
   const created=new Date(createdAt||'');
   return Number.isNaN(created.getTime())?today():[created.getFullYear(),String(created.getMonth()+1).padStart(2,'0'),String(created.getDate()).padStart(2,'0')].join('-');
+}
+export function invoicePaymentState(raw, fallback='untracked'){
+  const status=['pending','paid','untracked'].includes(raw?.status)?raw.status:fallback;
+  return {status,paidDate:status==='paid'&&validDocumentDate(raw?.paidDate)?raw.paidDate:''};
 }
 export function fresh() {
   return {client:'',clientId:null,phone:'',address:'',visitDate:today(),serviceDate:'',dueDate:'',notes:'',privateNotes:'',counts:{windows:0},custom:[],rooms:{...DEFAULT_ROOMS},customRooms:[],floorRooms:{},floorTasks:[],floorRate:'',beds:0,bedPolicy:null,estimateDraftId:null,cleanType:'standard',condition:'average',basePrice:'',pricingMode:'auto',adjustmentCents:0,windowsOnly:false,windowRates:{},frequency:'once',windowPrice:'',extras:[],invoiceNumber:'',paymentNotes:'',scopeText:'',documentId:null};
@@ -236,7 +240,7 @@ export function makeDocument(draft,settings,kind,number,id,createdAt=new Date().
   if(!['estimate','invoice'].includes(kind)) throw new Error('Choose estimate or invoice.');
   if(kind==='invoice')d.visitDate=documentIssueDate(d.visitDate,createdAt);
   d.pricingMode='manual';d.adjustmentCents=0;d.estimateDraftId=null;
-  return {id,kind,number,createdAt,draft:clone(d),business:clone(normalizeSettings(settings)),calculation:clone(result)};
+  return {id,kind,number,createdAt,draft:clone(d),business:clone(normalizeSettings(settings)),calculation:clone(result),...(kind==='invoice'?{payment:invoicePaymentState(null,'pending')}:{})};
 }
 export function offeredExtraPresets(draft,settings,{includeUnselected=false}={}) {
   const exclusions=documentOptions(settings.documentOptions).optionalExtraExclusions;
@@ -255,6 +259,7 @@ export function normalizeRecords(raw) {
     if(!record || typeof record.id!=='string' || !record.id || ids.has(record.id) || typeof record.number!=='string' || !['estimate','invoice'].includes(record.kind)) throw new Error('A saved document is invalid or duplicated.');
     ids.add(record.id);
     const doc=makeDocument(record.draft,record.business,record.kind,record.number,record.id,typeof record.createdAt==='string'?record.createdAt:undefined);
+    if(doc.kind==='invoice')doc.payment=invoicePaymentState(record.payment);
     // Invoices issued before separate invoice settings used the captured estimate options.
     if(doc.kind==='invoice'&&!record.business?.invoiceOptions)delete doc.business.invoiceOptions;
     doc.optionalExtras=doc.kind==='estimate'&&Array.isArray(record.optionalExtras)?record.optionalExtras.filter(name=>typeof name==='string'&&name.trim()).map(name=>name.trim().slice(0,100)):[];

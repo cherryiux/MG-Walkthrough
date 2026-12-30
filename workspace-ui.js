@@ -1,7 +1,7 @@
-import {ROUNDING,calculate,money,roomDescriptions,bedPolicyText,floorDescription,cleaningService} from './pricing.mjs?v=26';
+import {ROUNDING,calculate,money,roomDescriptions,bedPolicyText,floorDescription,cleaningService} from './pricing.mjs?v=27';
 
-import {frequencyLabel} from './quote-rules.mjs?v=26';
-import {documentScope} from './customer-documents.mjs?v=26';
+import {frequencyLabel} from './quote-rules.mjs?v=27';
+import {documentScope} from './customer-documents.mjs?v=27';
 
 export function initWorkspaceUI(ctx){
  const $=id=>document.getElementById(id),e=ctx.escape;

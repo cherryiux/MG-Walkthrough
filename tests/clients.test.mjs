@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,calculate,makeDocument,normalizeSettings} from '../pricing.mjs';
-import {normalizeOffice,saveClient,loadClient,clientMatches} from '../clients.mjs';
+import {normalizeOffice,saveClient,loadClient,clientMatches,nextInvoiceNumber,reserveInvoiceNumber,seedInvoiceNumber,invoiceNumberAlreadyUsed,updateInvoicePayment,invoiceHistory,invoiceBalance} from '../clients.mjs';
+import {customerDocumentText} from '../customer-documents.mjs';
 import {EXTRA_PRESETS,starterChecklist,checklistText,parseChecklist} from '../catalog.mjs';
 test('client load restores agreed terms while clearing visit-specific invoice details',()=>{
  const d={...fresh(),client:'Megan',address:'Example house',basePrice:'200',frequency:'two',notes:'Skip office',privateNotes:'Private',scopeText:'Agreed scope',serviceDate:'2026-12-18',invoiceNumber:'OLD-1',extras:[{id:'f',presetId:'fridge',name:'Inside fridge',price:'60',quantity:1,condition:'average'}]};
@@ -20,4 +21,42 @@ test('new preset defaults migrate legacy oven pricing and remain separate from j
 });
 test('grouped checklists round-trip and preserve old free-text agreed scope',()=>{
  const groups=starterChecklist('standard');assert.deepEqual(parseChecklist(checklistText(groups)),groups);assert.equal(parseChecklist('Keep the old scope\nSkip the office')[0].items[1],'Skip the office');assert.ok(starterChecklist('move').length>groups.length);
+});
+
+test('monthly invoice numbers continue the old register, reset by month, and do not reuse removed numbers',()=>{
+ const draft={...fresh(),client:'Example Office',basePrice:'150',visitDate:'2027-01-02',serviceDate:'2026-12-28'};
+ let office=normalizeOffice();
+ assert.equal(nextInvoiceNumber(office,draft),'122026001');
+ office.invoiceSequences=seedInvoiceNumber(office,'122026002');
+ assert.equal(nextInvoiceNumber(office,draft),'122026003');
+ assert.equal(nextInvoiceNumber(office,{...draft,serviceDate:'2027-01-04'}),'12027001');
+ const number=nextInvoiceNumber(office,draft),record=makeDocument(draft,{},'invoice',number,'new');
+ office={...office,records:[record],invoiceSequences:reserveInvoiceNumber(office,number)};
+ assert.ok(invoiceNumberAlreadyUsed(office,'122026002'));
+ assert.ok(invoiceNumberAlreadyUsed(office,number));
+ assert.ok(!invoiceNumberAlreadyUsed(office,'122026004'));
+ office=normalizeOffice(JSON.parse(JSON.stringify({...office,records:[]})));
+ assert.equal(nextInvoiceNumber(office,draft),'122026004');
+ assert.throws(()=>seedInvoiceNumber(office,'invalid'),/last invoice number/);
+ assert.throws(()=>nextInvoiceNumber({...office,invoiceSequences:{'2026-12':999}},draft),/999 invoices/);
+});
+
+test('payment tracking survives backups, keeps old invoices untracked and searches amounts by invoice date and client',()=>{
+ const draft={...fresh(),client:'Example Office',basePrice:'150',serviceDate:'2026-12-28',visitDate:'2026-12-29'};
+ const freshInvoice=makeDocument(draft,{},'invoice','122026002','new');
+ const old=makeDocument({...draft,client:'Other Office',basePrice:'200'}, {},'invoice','122026001','old');delete old.payment;
+ const estimate=makeDocument(draft,{},'estimate','EST-1','estimate');
+ let office=normalizeOffice({records:[freshInvoice,old,estimate]});
+ assert.deepEqual(invoiceBalance(office.records),{pending:15000,paid:0,untracked:20000});
+ assert.equal(invoiceHistory(office.records,'Example 12/28/2026','pending')[0].id,'new');
+ assert.equal(invoiceHistory(office.records,'122026001','untracked')[0].id,'old');
+ const original=customerDocumentText(office.records[0]);
+ office.records=updateInvoicePayment(office.records,'new',{status:'paid',paidDate:'2027-01-05'});
+ office=normalizeOffice(JSON.parse(JSON.stringify(office)));
+ assert.deepEqual(office.records[0].payment,{status:'paid',paidDate:'2027-01-05'});
+ assert.deepEqual(invoiceBalance(office.records),{pending:0,paid:15000,untracked:20000});
+ assert.equal(customerDocumentText(office.records[0]),original);
+ office.records=updateInvoicePayment(office.records,'new',{status:'pending',paidDate:'2027-01-05'});
+ assert.deepEqual(office.records[0].payment,{status:'pending',paidDate:''});
+ assert.equal(invoiceHistory(office.records,'','paid').length,0);
 });

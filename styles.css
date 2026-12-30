@@ -337,6 +337,17 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}i
 .office-schedule select {max-width: 260px;}
 .quote-monthly-note {font-size: 11px; line-height: 1.5; margin-bottom: 8px;}
 .invoice-totals .monthly-total-note {color: var(--muted); font-size: 10px; display: block; line-height: 1.45;}
+.invoice-history-totals {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:16px 0;}
+.invoice-history-totals > div {border:1px solid var(--line); border-radius:10px; padding:12px 8px; background:#fff; min-width:0;}
+.invoice-history-totals small {display:block; color:var(--muted); font-size:10px; margin-bottom:5px;}
+.invoice-history-totals strong {display:block; font-size:clamp(12px,3vw,17px); overflow-wrap:anywhere;}
+.invoice-history-row {display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 12px; border-bottom:1px solid var(--line); padding:12px 0;}
+.invoice-payment-row {grid-column:1/-1; display:flex; align-items:center; justify-content:space-between;}
+.payment-status {border:1px solid #dce4d7; background:#f0f3ed; color:var(--ink); border-radius:8px; font-size:12px; padding:8px 12px; min-height:36px;}
+.payment-status[data-status=paid] {background:#e1efdd; color:#254c35;}
+.payment-status[data-status=pending] {background:#fff2d8; color:#785a29; border-color:#e6d5aa;}
+.payment-status[data-status=untracked] {background:#f1f1ef; color:var(--muted);}
+#paymentDateField {margin-top:16px;}
 @media (max-width: 360px) {
   #floorScopeForm .dialog-body {padding-inline: 13px;}
   .floor-area-row {grid-template-columns: minmax(0,1fr) repeat(2,minmax(0,86px)); gap: 5px;}
